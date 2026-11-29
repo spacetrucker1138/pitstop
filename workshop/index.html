@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-RG06HTMTSE"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-RG06HTMTSE');
+  </script>
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Pit Stop Engineering Guild: Workshop Logs | THE JURN</title>
+  <meta name="description" content="Old netbooks, cheap yellow screens, 1980s classroom computers and a toy robot that learned to listen. The build diary of the Pit Stop Engineering Guild.">
+  <link rel="canonical" href="https://thejurn.com/workshop/">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💀</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="THE JURN">
+  <meta property="og:title" content="The Pit Stop Engineering Guild: Workshop Logs">
+  <meta property="og:description" content="Yesterday's hardware. Tomorrow's machines. The build diary from the bench at Spacetrucker's Pit Stop.">
+  <meta property="og:url" content="https://thejurn.com/workshop/">
+  <meta property="og:image" content="https://thejurn.com/images/workshop/butterfly-bench-strip.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="The Pit Stop Engineering Guild: Workshop Logs">
+  <meta name="twitter:description" content="Yesterday's hardware. Tomorrow's machines.">
+  <meta name="twitter:image" content="https://thejurn.com/images/workshop/butterfly-bench-strip.webp">
+
+<style>
+.wk{max-width:1100px;margin:0 auto;padding:0 1.1rem}
+.wk-narrow{max-width:780px;margin:0 auto}
+.wk-preview{position:sticky;top:64px;z-index:50;margin:1rem auto 0;max-width:780px;text-align:center;font-family:'VT323',monospace;font-size:1.15rem;letter-spacing:2px;color:#0a0a0a;background:repeating-linear-gradient(45deg,#ffd60a 0 14px,#111 14px 28px);padding:.25rem;border-radius:6px}
+.wk-preview span{background:#ffd60a;padding:.1rem .7rem;border-radius:3px}
+.wk-back{display:flex;justify-content:center;margin:1.4rem 0 .4rem}
+.wk-back .cta-button{margin-top:0;color:var(--bg-dark)}
+.wk-kicker{font-family:'VT323',monospace;font-size:1.15rem;letter-spacing:4px;text-transform:uppercase;color:var(--neon-purple);text-align:center;margin-top:1.4rem}
+.wk h1{font-family:'Creepster',cursive;font-weight:400;font-size:clamp(2.4rem,8.5vw,4.8rem);line-height:1.02;text-align:center;color:var(--neon-green);text-shadow:0 0 14px rgba(57,255,20,.4),0 0 40px rgba(57,255,20,.15);letter-spacing:2px;margin:.4rem 0 .5rem}
+.wk-sub{text-align:center;color:var(--bone-white);font-size:1.12rem;font-style:italic;max-width:640px;margin:0 auto 1.6rem}
+.wk h2{font-family:'Creepster',cursive;font-weight:400;font-size:clamp(1.8rem,5vw,2.6rem);color:var(--bone-white);letter-spacing:1px;margin:3rem 0 .4rem;text-shadow:0 0 10px rgba(191,0,255,.35);text-align:center}
+.wk-h2sub{text-align:center;color:var(--text-dim);font-size:.95rem;margin-bottom:1.4rem}
+.wk p{margin-bottom:1.05rem;font-size:1.02rem}
+.wk a{color:var(--neon-green)}
+.mono{font-family:'VT323',monospace}
+
+/* terminal-style origin box */
+.wk-term{position:relative;background:#050805;border:1px solid rgba(57,255,20,.35);border-radius:12px;padding:1.4rem 1.5rem 1.2rem;box-shadow:0 0 30px rgba(57,255,20,.08),inset 0 0 60px rgba(57,255,20,.04);overflow:hidden}
+.wk-term::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);pointer-events:none}
+.wk-term .bar{font-family:'VT323',monospace;color:var(--neon-green);font-size:1.1rem;letter-spacing:2px;border-bottom:1px dashed rgba(57,255,20,.3);padding-bottom:.4rem;margin-bottom:1rem;display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.wk-term p{color:#d9e8d2}
+.wk-rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.8rem;margin:1.4rem 0 0}
+.wk-rules div{border:1px solid var(--glass-border);background:var(--glass-bg);border-radius:10px;padding:.8rem 1rem;font-size:.95rem}
+.wk-rules b{display:block;font-family:'VT323',monospace;font-size:1.2rem;color:#ffb000;letter-spacing:1px;font-weight:400}
+
+/* timeline */
+.wk-tl{list-style:none;position:relative;margin:0 auto;max-width:820px;padding-left:1.6rem}
+.wk-tl::before{content:'';position:absolute;left:.45rem;top:.3rem;bottom:.3rem;width:2px;background:linear-gradient(var(--neon-green),var(--neon-purple),#ff6a00)}
+.wk-tl li{position:relative;margin-bottom:1rem;padding:.2rem 0 .2rem .6rem}
+.wk-tl li::before{content:'';position:absolute;left:-1.45rem;top:.55rem;width:12px;height:12px;border-radius:50%;background:#050508;border:2px solid var(--neon-green);box-shadow:0 0 8px rgba(57,255,20,.6)}
+.wk-tl li.big::before{background:var(--neon-green)}
+.wk-tl .d{font-family:'VT323',monospace;font-size:1.2rem;color:var(--neon-green);letter-spacing:1px;display:block;line-height:1.1}
+.wk-tl .t{color:var(--text-body);font-size:.98rem}
+.wk-tl .mo{font-family:'Creepster',cursive;color:var(--bone-white);font-size:1.4rem;margin:1.4rem 0 .6rem -.2rem;padding:0;list-style:none}
+.wk-tl .mo::before{display:none}
+
+/* status legend */
+.wk-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin:0 0 1.6rem}
+
+/* log cards */
+.wk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1.3rem}
+.log{background:var(--glass-bg);border:1px solid var(--glass-border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,.35);transition:border-color .25s ease,transform .25s ease}
+.log:hover{border-color:rgba(57,255,20,.35);transform:translateY(-2px)}
+.log-media{position:relative;aspect-ratio:16/10;background:#08080c;overflow:hidden;border-bottom:1px solid var(--border-dark)}
+.log-media img{width:100%;height:100%;object-fit:cover;display:block}
+.log-media img.contain{object-fit:contain;background:#0b0b10}
+.log-media .tag{position:absolute;left:.6rem;bottom:.6rem;font-family:'VT323',monospace;font-size:1rem;letter-spacing:1px;padding:.05rem .5rem;border-radius:4px;background:rgba(0,0,0,.78);border:1px solid rgba(255,255,255,.15);color:var(--bone-white)}
+.log-media .tag.real{color:var(--neon-green);border-color:rgba(57,255,20,.5)}
+.log-media .tag.board{color:#7fd8ff;border-color:rgba(127,216,255,.45)}
+/* PHOTO INCOMING placeholder */
+.ph{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;text-align:center;padding:1rem;
+  background:
+   repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px),
+   radial-gradient(ellipse at center,rgba(57,255,20,.08),transparent 65%),
+   repeating-linear-gradient(135deg,#0c0c12 0 18px,#101018 18px 36px)}
+.ph .ic{font-size:2rem;filter:grayscale(.2);opacity:.85}
+.ph .big{font-family:'VT323',monospace;font-size:1.7rem;letter-spacing:4px;color:#ffb000;text-shadow:0 0 10px rgba(255,176,0,.45);animation:wkblink 2.4s steps(2,start) infinite}
+.ph .small{font-family:'VT323',monospace;font-size:1.02rem;color:var(--text-dim);letter-spacing:1px;max-width:260px;line-height:1.15}
+.ph.planned .big{color:var(--neon-purple);text-shadow:0 0 10px rgba(191,0,255,.5);animation:none}
+@keyframes wkblink{to{visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.ph .big{animation:none}}
+.log-body{padding:1rem 1.1rem 1.1rem;display:flex;flex-direction:column;gap:.55rem;flex:1}
+.log-num{font-family:'VT323',monospace;color:var(--text-dim);font-size:1rem;letter-spacing:2px}
+.log h3{font-family:'Creepster',cursive;font-weight:400;font-size:1.75rem;color:var(--bone-white);letter-spacing:1px;line-height:1.05;margin:0}
+.log .job{font-style:italic;color:var(--bone-white);opacity:.85;font-size:.95rem;margin:0}
+.log p{font-size:.96rem;margin:0}
+.chip{display:inline-block;font-family:'VT323',monospace;font-size:1rem;letter-spacing:1.5px;text-transform:uppercase;padding:.02rem .55rem;border-radius:999px;border:1px solid currentColor;line-height:1.35;width:max-content}
+.chip.go{color:var(--neon-green);background:rgba(57,255,20,.07)}
+.chip.wip{color:#ffb000;background:rgba(255,176,0,.07)}
+.chip.lab{color:#7fd8ff;background:rgba(127,216,255,.07)}
+.chip.plan{color:var(--neon-purple);background:rgba(191,0,255,.08)}
+.log details{margin-top:auto;border-top:1px dashed rgba(255,255,255,.1);padding-top:.6rem}
+.log summary{cursor:pointer;font-family:'VT323',monospace;font-size:1.15rem;letter-spacing:1.5px;color:var(--neon-green);list-style:none}
+.log summary::-webkit-details-marker{display:none}
+.log summary::before{content:'> ';}
+.log details[open] summary::before{content:'v ';}
+.log ul{margin:.6rem 0 .4rem 1.1rem;font-size:.92rem}
+.log li{margin-bottom:.35rem}
+.log .nx{margin-top:.5rem;font-size:.9rem;border-left:3px solid var(--neon-purple);padding:.4rem .7rem;background:rgba(191,0,255,.06);border-radius:0 8px 8px 0}
+.log .nx b{font-family:'VT323',monospace;font-weight:400;font-size:1.05rem;letter-spacing:1.5px;color:var(--neon-purple);margin-right:.3rem}
+.log .cap{font-size:.8rem;color:var(--text-dim);line-height:1.4}
+.log.planned{border-style:dashed;border-color:rgba(191,0,255,.35)}
+
+/* drawing board gallery */
+.wk-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:1rem}
+.wk-board figure{margin:0;background:#07070b;border:1px solid rgba(127,216,255,.18);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.wk-board a{display:block;position:relative;aspect-ratio:4/3;background:#0b0b10;overflow:hidden}
+.wk-board img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.wk-board figcaption{font-size:.84rem;color:var(--text-body);padding:.6rem .75rem .75rem;line-height:1.45;border-top:1px solid var(--border-dark)}
+.wk-board figcaption b{font-family:'VT323',monospace;font-weight:400;font-size:1.05rem;color:#7fd8ff;letter-spacing:1px;display:block}
+
+.wk-close{text-align:center;margin:3rem auto 1rem;max-width:640px}
+.wk-close .sig{font-family:'VT323',monospace;font-size:1.3rem;color:var(--neon-green);letter-spacing:2px}
+
+@media (max-width:600px){
+  .wk{padding:0 .8rem}
+  .wk-grid{grid-template-columns:1fr}
+  .wk-term{padding:1.1rem 1rem 1rem}
+  .wk-board{grid-template-columns:1fr 1fr;gap:.6rem}
+  .wk-board figcaption{font-size:.78rem}
+  .wk-preview{top:58px;font-size:1rem}
+  .wk-kicker{letter-spacing:2px;font-size:1.05rem}
+}
+</style>
+</head>
+<body>
+<nav>
+  <div class="nav-inner">
+    <a href="/" class="logo">Spacetrucker's Pit Stop</a>
+    <ul class="nav-links">
+      <li><a href="/">Home</a></li>
+      <li><a href="/graveyard-dimension/">Graveyard Dimension</a></li>
+      <li><a href="/music.html">Music</a></li>
+      <li><a href="/games.html">Games</a></li>
+      <li><a href="/wall/">The Wall</a></li>
+      <li class="nav-more has-active"><button type="button" aria-haspopup="true" onclick="this.parentNode.classList.toggle('open');this.setAttribute('aria-expanded',this.parentNode.classList.contains('open'))">More &#9662;</button>
+        <ul class="nav-dd">
+          <li><a href="/library.html">The Library</a></li>
+          <li><a href="/workshop/" class="active" aria-current="page">Workshop Logs</a></li>
+          <li><a href="/about.html">About</a></li>
+          <li><a href="/publishing/">Publishing</a></li>
+          <li><a href="https://frightqueue.thejurn.com" target="_blank" rel="noopener">Fright Queue</a></li>
+          <li><a href="/ghoulbox/">Ghoul Box</a></li>
+          <li><a href="/fiends.html">Fiends</a></li>
+          <li><a href="/links.html">Links</a></li>
+        </ul>
+      </li>
+    </ul>
+    <a href="https://youtu.be/YjIYzjUynrM" class="nav-join" target="_blank" rel="noopener">What is the Graveyard Crew?</a>
+    <button class="hamburger" onclick="document.querySelector('.nav-links').classList.toggle('open')" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</nav>
+<main>
+
+<article class="wk">
+
+  <div class="wk-back"><a href="/" class="cta-button">&larr; Back to THE JURN</a></div>
+
+  <p class="wk-kicker">Workshop Logs // Est. October 2026</p>
+  <h1>The Pit Stop Engineering Guild</h1>
+  <p class="wk-sub">Yesterday's hardware. Tomorrow's machines. The bench diary of a guy who couldn't leave a dead gadget alone.</p>
+
+  <!-- ORIGIN -->
+  <section class="wk-narrow fade-in">
+    <div class="wk-term">
+      <div class="bar"><span>PSC // GUILD RECORDS</span><span>LOG 000: HOW IT STARTED</span></div>
+      <p>The Pit Stop Engineering Guild started with leftover machines and one stubborn question: <em>what else can this thing do?</em></p>
+      <p>An old netbook nobody wanted. A cheap yellow touchscreen that was supposed to be a dev board. A little classroom robot. A pair of forgotten 1980s kids' computers off the secondhand market. None of it was supposed to be the start of a workshop. It just kept turning into the next job: a handheld that talks to its twin, a clamshell with a real keyboard, a 1984 learning computer headed for a second life, a radio that doesn't need the internet.</p>
+      <p>Note-keeping was rough at first. Nobody plans a build diary for a hobby that sneaks up on them. Then, one late November night of radio shopping and salvage talk, while a tiny phone was being heat-tested on the bench, it clicked: this stuff deserves a log. So here it is. Not a product brochure. Just what got built, what broke, and what still works.</p>
+    </div>
+    <div class="wk-rules">
+      <div><b>RULE 1</b>Test the fit before you cut.</div>
+      <div><b>RULE 2</b>Keep the old electronics when you can.</div>
+      <div><b>RULE 3</b>Build it so the next person can take it apart.</div>
+    </div>
+  </section>
+
+  <!-- TIMELINE -->
+  <h2 class="fade-in">The Timeline</h2>
+  <p class="wk-h2sub">October 8 to November 29, 2026. Dates are when the work hit the logbook.</p>
+  <ol class="wk-tl fade-in">
+    <li class="mo">October: poking the corpses</li>
+    <li><span class="d">OCT 08</span><span class="t">First sketches of physical R3X gadgets, including a robot that can roam someday.</span></li>
+    <li class="big"><span class="d">OCT 09</span><span class="t">The old Acer netbook gets its orders: be more than a slow internet browser. Potato is born.</span></li>
+    <li><span class="d">OCT 13–16</span><span class="t">The Cheap Yellow Display takes over the bench. Serial cables, bootloaders, flashing, touch calibration. A pocket PDA screen finally comes alive.</span></li>
+    <li><span class="d">OCT 17</span><span class="t">R3X Sensor Lab, a pretend scanner and salvage game, boots up for the first time.</span></li>
+    <li><span class="d">OCT 23</span><span class="t">A bad firmware image turns up during recovery work. It gets pulled and set aside.</span></li>
+    <li><span class="d">OCT 26</span><span class="t">Potato is a real workstation now: lean Linux, custom apps, and a setup backup that's been tested.</span></li>
+    <li class="mo">November: boards become devices</li>
+    <li><span class="d">NOV 08–10</span><span class="t">Tricorder shells start coming off the printer. A print-in-place hinge test comes out clean.</span></li>
+    <li><span class="d">NOV 15</span><span class="t">The two-instrument idea lands: yellow screen in the cradle, Galaxy Watch4 in the door.</span></li>
+    <li><span class="d">NOV 20–21</span><span class="t">Bluetooth tools come up on the 32-bit Potato. The JACK remote hits v3 and drives the COJI robot.</span></li>
+    <li class="big"><span class="d">NOV 22</span><span class="t">The three tricorder generations get their names. A blue 1984 VTech Whiz Kid is spotted, recognized on sight, and bought for $21.95.</span></li>
+    <li class="big"><span class="d">NOV 25</span><span class="t">PSC-1 claws out of a boot loop to firmware v0.3, and two units pass messages to each other with no router in sight. The first PSC-2 fit test prints.</span></li>
+    <li><span class="d">NOV 27</span><span class="t">The PSC-2 print comes out great. Velcro beats magnets. The 1987 Talking Whiz-Kid gets measured from every angle.</span></li>
+    <li><span class="d">NOV 28</span><span class="t">The R3X action figure prototype gets its first photo. Busy boards, compact radios and salvage pile into the Parts Yard.</span></li>
+    <li class="big"><span class="d">NOV 28–29</span><span class="t">A late-night radio and salvage session. The little phone for Butterfly gets a lighter setup and a heat test. The Workshop Logs idea is born.</span></li>
+  </ol>
+
+  <!-- LOGS -->
+  <h2 class="fade-in">The Logs</h2>
+  <p class="wk-h2sub">Fourteen files from the bench, in story order. Tap a card to open its log.</p>
+  <div class="wk-legend">
+    <span class="chip go">Running</span><span class="chip wip">On the bench</span><span class="chip lab">Experiment</span><span class="chip plan">Plan only</span>
+  </div>
+
+  <div class="wk-grid">
+
+    <!-- 01 POTATO -->
+    <article class="log fade-in" id="potato">
+      <div class="log-media"><img src="/images/workshop/potato-hypercube-terminal.webp" width="1200" height="675" loading="lazy" alt="A green terminal screen titled R3X Terminal, Hypercube Sector, with a Potato system monitor on the right"><span class="tag board">FROM THE DRAWING BOARD</span></div>
+      <div class="log-body">
+        <span class="log-num">LOG 01</span>
+        <h3>Potato</h3>
+        <span class="chip go">Running</span>
+        <p class="job">The netbook that refused to retire.</p>
+        <p>An Acer Aspire One with an old Atom chip and a tiny 1024×600 screen. It had to be more than "a slow ass internet browser," and it is. It runs custom tools, drives a robot, and does the late-night debugging for the other machines. Streaming video would just be dessert.</p>
+        <details><summary>Open the log</summary>
+          <ul>
+            <li>Acer Aspire One ZG5, Intel Atom N270, about 1.5 GB of RAM</li>
+            <li>32-bit antiX 23 with an IceWM desktop</li>
+            <li>Home-built tools: JURN Status, Potato Radar, a paste-a-link video player, a YouTube browser set to 360p, and the JACK robot launcher</li>
+            <li>It's the machine that talks to Butterfly's little phone over USB</li>
+            <li>A Batocera-on-USB arcade setup and a terminal web browser have both been tried</li>
+          </ul>
+          <p class="nx"><b>PLAN</b>Low-res streaming as a bonus, maybe a LoRa radio terminal.</p>
+          <p class="cap">Image: concept screen for a Potato terminal app, not a photo of the netbook.</p>
+        </details>
+      </div>
+    </article>
+
+    <!-- 02 COJI / JACK -->
+    <article class="log fade-in" id="coji-jack">
+      <div class="log-media"><div class="ph"><span class="ic">🤖</span><span class="big">PHOTO INCOMING</span><span class="small">COJI on the desk with JACK driving it from Potato</span></div></div>
+      <div class="log-body">
+        <span class="log-num">LOG 02</span>
+        <h3>COJI / JACK</h3>
+        <span class="chip go">Running prototype</span>
+        <p class="job">A body for R3X.</p>
+        <p>R3X wanted more than a face on a website. A COJI classroom robot became the first stand-in: three head buttons, a body that knows when it's tilted or shaken, and Bluetooth instead of a toy-app dead end. JACK, the control program, was written in Python on Potato. By November 21, version 3 was solid enough to drive the robot from the old netbook.</p>
+        <details><summary>Open the log</summary>
+          <ul>
+            <li>COJI robot with Bluetooth Low Energy, three head buttons, and tilt, lie-down, shake and pickup sensing</li>
+            <li>JACK Remote went v1, v2, then a stable v3, with a separate dev copy for breaking things</li>
+            <li>Python Bluetooth tools came up on the 32-bit Potato on Nov 20–21</li>
+            <li>Battery voltage watching is part of the newer JACK</li>
+            <li>It's driven by hand from the netbook. It's not roaming around on its own.</li>
+          </ul>
+          <p class="nx"><b>PLAN</b>Cameras, microphones, more sensors, and someday a more independent R3X body.</p>
+        </details>
+      </div>
+    </article>
+
+    <!-- 03 PSC-1 -->
+    <article class="log fade-in" id="psc-1">
+      <div class="log-media"><img src="/images/workshop/psc1-printed-shell-watch-overlay.webp" width="900" height="1046" loading="lazy" alt="The gray printed PSC-1 tricorder shell, open with its yellow display lit, with measurement callouts drawn over the door" style="object-position:center 30%"><span class="tag real">REAL SHELL + DRAWING-BOARD MARKUP</span></div>
+      <div class="log-body">
+        <span class="log-num">LOG 03</span>
+        <h3>PSC-1 Tricorder</h3>
+        <span class="chip wip">Working prototype</span>
+        <p class="job">The cheap yellow screen that grew up.</p>
+        <p>A Cheap Yellow Display, stuffed into a 3D-printed clamshell and argued with until it became an instrument. The firmware had a bad night: a boot loop, a display buffer that didn't match, and a build that filled 87.2% of its space. Then on November 25, two PSC-1 units sent messages to each other with no Wi-Fi router in the middle. That's when the toy stopped being a toy.</p>
+        <details><summary>Open the log</summary>
+          <ul>
+            <li>ESP32-2432S028R "Cheap Yellow Display": 2.8-inch, 320×240, resistive touch. Two in service, three on the shelf. Early listing price on record: $11.82</li>
+            <li>Printed clamshell with a print-in-place hinge. Inspired by the classics, but not a 1:1 replica of anybody's tricorder.</li>
+            <li>Firmware road: a Pip-Boy 3000 build booted, the first custom build looped, PSC1-v0.3 works</li>
+            <li>v0.3 uses 1,714,477 of 1,966,080 bytes (87.2%) of the app partition</li>
+            <li>Nov 25: two units talk over ESP-NOW on the same channel. A Home button was added and tested.</li>
+            <li>Power: a stubby USB-C bank (about 120×80×40 mm) on a velcro shelf underneath. Plug-in parts, no soldering.</li>
+          </ul>
+          <p class="nx"><b>PLAN</b>Hide the bank inside the shell, add a real power switch, fix the peer counter, keep polishing the screens.</p>
+          <p class="cap">Image: the actual printed shell with the yellow display on, with drawing-board measurements laid over the door for the Watch4 fit.</p>
+        </details>
+      </div>
+    </article>
+
+    <!-- 04 WATCH4 -->
+    <article class="log fade-in" id="watch4">
+      <div class="log-media"><img src="/images/workshop/watch4-door-blueprint.webp" width="1200" height="800" loading="lazy" alt="Blueprint for recessing a 42 mm Galaxy Watch4 into the sloped tricorder door, with cross-sections and pocket dimensions"><span class="tag board">FROM THE DRAWING BOARD</span></div>
+      <div class="log-body">
+        <span class="log-num">LOG 04</span>
+        <h3>Watch4 Field Instruments</h3>
+        <span class="chip lab">In progress</span>
+        <p class="job">Two computers, one instrument.</p>
+        <p>The clamshell was never meant to hold just one screen. A Galaxy Watch4 Classic is headed for the hinged door, so the open tricorder shows a field scanner on the watch while the yellow display does the heavy lifting. And the watch still pops out and goes back on your wrist.</p>
+        <details><summary>Open the log</summary>
+          <ul>
+            <li>Samsung Galaxy Watch4 Classic LTE (SM-R885U), 42 mm, 396×396 AMOLED, Wear OS</li>
+            <li>Home-built software: a PSC Field Scanner (magnetic field readings and graphs) and the PSC Circular Watchface v01 with R3X art</li>
+            <li>Layout locked Nov 15: yellow display in the cradle, Watch4 in the door</li>
+            <li>Design envelope for the combo: about 76.2 × 154.1 mm, 38.1 mm thick closed (design numbers, not a measured finished unit)</li>
+          </ul>
+          <p class="nx"><b>PLAN</b>A control-panel watch app, and a recessed pocket with room for the lugs and buttons.</p>
+          <p class="cap">Image: dimension drawing for the door pocket. The sensor numbers on the scanner mockups below are art, not real readings.</p>
+        </details>
+      </div>
+    </article>
+
+    <!-- 05 PSC-2 -->
+    <article class="log fade-in" id="psc-2">
+      <div class="log-media"><div class="ph"><span class="ic">⌨️</span><span class="big">PHOTO INCOMING</span><span class="small">Latest PSC-2 print with the Cardputer seated</span></div></div>
+      <div class="log-body">
+        <span class="log-num">LOG 05</span>
+        <h3>PSC-2 Cardputer</h3>
+        <span class="chip wip">On the bench</span>
+        <p class="job">Same clamshell, different heart.</p>
+        <p>PSC-2 trades the touchscreen for an M5Stack Cardputer ADV, so the instrument gets a real keyboard. That bottom key row has to stay clear for LoRa messaging, which means the hinge had to move. The Cardputer carries its own batteries, so no power-bank backpack this time. The latest print came out great. What's left is the fussy stuff: a door tweak and a little more grip.</p>
+        <details><summary>Open the log</summary>
+          <ul>
+            <li>M5Stack Cardputer ADV, owned and running</li>
+            <li>NucleoOS is the go-to firmware. Meshtastic has been installed and tested too.</li>
+            <li>A remix of the PSC-1 shell, not a redesign: same head, solid lid for grip, the proven 0.57 mm print-in-place hinge</li>
+            <li>Held with low-profile velcro. Magnets were skipped so they won't mess with sensors in the head.</li>
+            <li>The v4c revision dropped the hinge 6–8 mm and shifted it 4–5 mm so the knuckles clear the bottom keys. The head is hollowed for power, reset/boot and 14-pin access.</li>
+            <li>Nov 27: print came out great. Greebles are saved for a later version.</li>
+          </ul>
+          <p class="nx"><b>PLAN</b>Finish the door, add greebles, install the SX1262 LoRa cap (ordered), and maybe write PSC-2 firmware.</p>
+        </details>
+      </div>
+    </article>
+
+    <!-- 06 PSC-3 -->
+    <article class="log planned fade-in" id="psc-3">
+      <div class="log-media"><div class="ph planned"><span class="ic">🗺️</span><span class="big">NOT BUILT YET</span><span class="small">A spot on the map, not a device on the bench</span></div></div>
+      <div class="log-body">
+        <span class="log-num">LOG 06</span>
+        <h3>PSC-3</h3>
+        <span class="chip plan">Plan only</span>
+        <p class="job">The next handheld. Someday.</p>
+        <p>The third mark on the roadmap is saved for a CardputerZero, once you can just walk up and buy one at retail. No crowdfunding pledges. Nothing has been bought, printed or coded yet. When it's real, it gets a real log.</p>
+        <details><summary>Open the log</summary>
+          <ul>
+            <li>Roadmap set Nov 22: PSC-1 is the touchscreen generation, PSC-2 the keyboard generation, PSC-3 the next platform</li>
+            <li>Waiting for ordinary retail stock. Reported MSRP: $99.</li>
+          </ul>
+        </details>
+      </div>
+    </article>
+
+    <!-- 07 BLUE BOY -->
+    <article class="log fade-in" id="blue-boy">
+      <div class="log-media"><div class="ph"><span class="ic">💙</span><span class="big">PHOTO INCOMING</span><span class="small">Blue Boy outside and inside, before any cutting</span></div></div>
+      <div class="log-body">
+        <span class="log-num">LOG 07</span>
+        <h3>Blue Boy</h3>
+        <span class="chip wip">Active build</span>
+        <p class="job">The 1984 cyberdeck.</p>
+        <p>A blue 1984 VTech Whiz Kid, $21.95, recognized on sight by its sunken round keys, barcode cards and that weird little mirror-box screen. The plan isn't to gut a piece of history for scrap. It's to keep the old guts where they fit and slide a modern computer into the shell: a Moto G Stylus behind the mirrored window, a mini Bluetooth keyboard, and a beefy power bank in the head. If the $4.89 radio moves in too, Blue Boy gets something most laptops lost: instant-on sound, no boot required.</p>
+        <details><summary>Open the log</summary>
+          <ul>
+            <li>1984 VTech Whiz Kid, $21.95 delivered, bought Nov 22. First of the two vintage shells to get built.</li>
+            <li>Brain: Motorola Moto G Stylus (XT2043-5, Android 11)</li>
+            <li>Mini Bluetooth keyboard with touchpad. 20,000 mAh, 22.5 W power bank.</li>
+            <li>The original screen is a mirror light box. The gray surround is the same clear plastic, so more of the phone might show through.</li>
+            <li>Some of the old magnets are weak or rusty</li>
+            <li>Two 2.8-inch yellow displays are in the running as extra screens. Not installed.</li>
+          </ul>
+          <p class="nx"><b>PLAN</b>Flip the phone image for the mirror (or try a lens), hide the bank in the head, add a USB hub, switch and a fan behind the old speaker grille, plus LEGO brackets and a velcro keyboard cradle. It hasn't been assembled and powered up as a finished unit yet.</p>
+        </details>
+      </div>
+    </article>
+
+    <!-- 08 BUTTERFLY -->
+    <article class="log fade-in" id="butterfly">
+      <div class="log-media"><img class="contain" src="/images/workshop/butterfly-bench-strip.webp" width="924" height="300" loading="lazy" alt="Four bench photos of a cream 1987 Talking Whiz-Kid: lid open with a tape measure across it, keyboard view, a side view of the hinge, and the gray underside"><span class="tag real">REAL BENCH PHOTOS · NOV 27</span></div>
+      <div class="log-body">
+        <span class="log-num">LOG 08</span>
+        <h3>Butterfly</h3>
+        <span class="chip wip">On the bench</span>
+        <p class="job">The 1987 dual-screen.</p>
+        <p>The second shell is a 1987 Talking Whiz-Kid, $27.29, a flip-top with two windows. Hence the name. Two windows, two computers: a tiny Android phone on the left, a newer ESP32 display on the right, and a folding keyboard when the wings come out. In the small hours of November 29, the little phone got a lighter home screen and a heat test while it streamed Double Future Radio. It still runs warm, but about 10°F cooler than the first try, and nobody had to crack it open to get there.</p>
+        <details><summary>Open the log</summary>
+          <ul>
+            <li>1987 VTech Talking Whiz-Kid, $27.29 delivered. Both vintage shells together: $49.24.</li>
+            <li>Left window: TIGERS TIS001_S4 mini phone. MediaTek MT6580, Android 10, about 2 GB RAM, 480×640 screen. The battery holds charge poorly but isn't swollen.</li>
+            <li>Right window: an ESP32-S3 "Cheap Black Display," ordered (about $10 shipped), not here yet</li>
+            <li>Phone setup from Potato over USB: a minimal launcher, unused apps switched off, a terminal running. Working name: PSC OS v0.1.</li>
+            <li>Heat test, streaming on USB power: run 1 hit about 105°F at 15 min. Run 2, after the cleanup: 92°F at 8 min, 95°F at 18 min, 101°F later. Inside-the-shell heat is still untested.</li>
+            <li>House rule: don't wreck the original shell or hinges</li>
+          </ul>
+          <p class="nx"><b>PLAN</b>Run the phone off the shared bank, add a hinged keyboard tray with velcro wings and a fan behind a speaker hole, record the original talking voice before any surgery, then a full test fit once the black display shows up. The phone isn't installed in the shell yet.</p>
+          <p class="cap">Photos: the actual Butterfly shell, measured on the bench Nov 27.</p>
+        </details>
+      </div>
+    </article>
+
+    <!-- 09 POWER -->
+    <article class="log fade-in" id="power">
+      <div class="log-media"><div class="ph"><span class="ic">🔋</span><span class="big">PHOTO INCOMING</span><span class="small">The stubby bank under PSC-1, and a 20,000 mAh bank by the shells</span></div></div>
+      <div class="log-body">
+        <span class="log-num">LOG 09</span>
+        <h3>Portable Power</h3>
+        <span class="chip wip">On the bench</span>
+        <p class="job">Everything has to leave the wall.</p>
+        <p>Every machine here makes the same demand: cut the cord. The first tricorder wore its battery on the outside, like a brick with a brick taped to it. The fix is a few protected power banks, inline USB switches, and mounts that come apart on purpose. One old pink bank got opened up to see if it could be rebuilt. It couldn't. The loose cell went in the trash, the board got kept for decoration, and the bench earned a nickname: the pink box of death.</p>
+        <details><summary>Open the log</summary>
+          <ul>
+            <li>Rule: a few big protected banks, not a swarm of tiny sealed packs</li>
+            <li>20,000 mAh / 22.5 W banks for the bigger decks. PSC-1 rides on the stubby USB-C bank.</li>
+            <li>Ordered: inline USB switches, a USB-C power meter, right-angle adapters, prewired rocker switches, two-pin connectors. USB hubs already on hand.</li>
+            <li>Runtime hasn't been measured yet</li>
+          </ul>
+          <p class="nx"><b>PLAN</b>Hide whole banks inside the big shells, look at banks with swappable cells, and make sure the hubs and switches can handle the real current.</p>
+        </details>
+      </div>
+    </article>
+
+    <!-- 10 MESH -->
+    <article class="log fade-in" id="johnny-appleseed">
+      <div class="log-media"><div class="ph"><span class="ic">📡</span><span class="big">PHOTO INCOMING</span><span class="small">Cardputer with Meshtastic on screen</span></div></div>
+      <div class="log-body">
+        <span class="log-num">LOG 10</span>
+        <h3>Meshtastic / Johnny Appleseed</h3>
+        <span class="chip lab">Experiment</span>
+        <p class="job">Messages without towers.</p>
+        <p>The Guild wants a way to pass messages that doesn't need a cell tower or a home router. Meshtastic already runs on the Cardputer, and a LoRa cap is on order. The bigger idea has a name: Johnny Appleseed. Build cheap, simple mesh nodes, strip the screens and keyboards off the ones that just sit on USB power, and plant them where they're allowed to live. Target: under $20 a node. Nothing's been planted yet.</p>
+        <details><summary>Open the log</summary>
+          <ul>
+            <li>Meshtastic installed and tested on the Cardputer ADV</li>
+            <li>SX1262 LoRa cap ordered, not here yet</li>
+            <li>LILYGO, Heltec and Seeed boards researched. One Seeed kit showed up around $10.90, if you can find it.</li>
+            <li>No standalone node bought yet, and no node-to-node contact yet</li>
+          </ul>
+          <p class="nx"><b>PLAN</b>Buy one cheap node, flash it, test it on USB power, and range-test it. A LoRa add-on for Potato is also just an idea for now.</p>
+        </details>
+      </div>
+    </article>
+
+    <!-- 11 RADIO -->
+    <article class="log fade-in" id="radio">
+      <div class="log-media"><div class="ph"><span class="ic">📻</span><span class="big">PHOTO INCOMING</span><span class="small">The $4.89 AM/FM radio, as-is</span></div></div>
+      <div class="log-body">
+        <span class="log-num">LOG 11</span>
+        <h3>NOAA / Radio</h3>
+        <span class="chip lab">Research</span>
+        <p class="job">Not every signal is a data packet.</p>
+        <p>The bench has been sizing up compact radios: weather broadcasts, plain AM/FM, the kind of listening that still works when the network's down. A $4.89 analog AM/FM radio is already in the parts pile and might end up inside Blue Boy. Listening is free. Transmitting on the ham bands takes a license, and this log will stay honest about that. This was also the night the whole Workshop Logs idea was born.</p>
+        <details><summary>Open the log</summary>
+          <ul>
+            <li>Researched: the Baofeng UV-5R Mini and smaller options</li>
+            <li>In the pile: an INDIN mini AM/FM radio ($4.89) and an analog compass</li>
+            <li>No NOAA weather receiver bought yet. The little AM/FM set is not a NOAA radio.</li>
+          </ul>
+          <p class="nx"><b>PLAN</b>Put a standalone radio in one of the Guild portables, maybe Blue Boy, on a proper regulated supply. A resistor is the wrong way to drop USB voltage.</p>
+        </details>
+      </div>
+    </article>
+
+    <!-- 12 R3X FIGURE -->
+    <article class="log fade-in" id="r3x-figure">
+      <div class="log-media"><div class="ph"><span class="ic">🦾</span><span class="big">PHOTO INCOMING</span><span class="small">The R3X figure in its metallic-blue paint</span></div></div>
+      <div class="log-body">
+        <span class="log-num">LOG 12</span>
+        <h3>R3X Action Figure</h3>
+        <span class="chip wip">Prototype</span>
+        <p class="job">An R3X you can hold.</p>
+        <p>Before a full robot body, there's a figure. The first R3X prototype showed up on November 28: a retro screen for a head, purple armor, dark mechanical joints, and a slight hunch. "He got a bit of a hunchback." That hunch is character, not a flaw to sand off. A later coat went metallic blue. It's a collectible and a design reference, not the COJI robot, and not a toy line. Yet.</p>
+        <details><summary>Open the log</summary>
+          <ul>
+            <li>Prototype photographed Nov 28</li>
+            <li>Paint: purple armor and dark joints first, then a metallic-blue repaint</li>
+            <li>Black Series bodies have come up as possible donors for head-swap experiments. Talk only so far.</li>
+          </ul>
+          <p class="nx"><b>PLAN</b>Swappable screen inserts, chest markings, a tiny working display, lights.</p>
+        </details>
+      </div>
+    </article>
+
+    <!-- 13 DESK -->
+    <article class="log fade-in" id="engineering-desk">
+      <div class="log-media"><div class="ph"><span class="ic">🛠️</span><span class="big">PHOTO INCOMING</span><span class="small">One wide shot of the bench, printer in frame</span></div></div>
+      <div class="log-body">
+        <span class="log-num">LOG 13</span>
+        <h3>The Engineering Desk</h3>
+        <span class="chip go">Open for business</span>
+        <p class="job">Where the Guild actually lives.</p>
+        <p>A Flashforge Adventurer Pro in the corner. Plastic card and sprue cutters on the mat. Low-profile velcro, hot glue, and LEGO bricks doing jobs they were never sold for. The rules hang over all of it: test the fit before you cut, keep the old electronics when you can, and build so the next person can take it back apart.</p>
+        <details><summary>Open the log</summary>
+          <ul>
+            <li>Printer: Flashforge Adventurer Pro. Tricorder shells coming off it since early November.</li>
+            <li>Stock: 1–2 mm plastic card, ~65×10 mm strips, low-profile velcro, hot glue, LEGO for brackets</li>
+            <li>Tools: sprue cutters, plastic wedges, phone-opening tools. A rotary tool is on order.</li>
+            <li>Hardware drawer: 270° stainless-steel hinges, received</li>
+          </ul>
+        </details>
+      </div>
+    </article>
+
+    <!-- 14 PARTS YARD -->
+    <article class="log fade-in" id="parts-yard">
+      <div class="log-media"><div class="ph"><span class="ic">💀</span><span class="big">PHOTO INCOMING</span><span class="small">The four busy boards and the salvage spread</span></div></div>
+      <div class="log-body">
+        <span class="log-num">LOG 14</span>
+        <h3>The Parts Yard</h3>
+        <span class="chip go">Always open</span>
+        <p class="job">How the next machine gets born.</p>
+        <p>Nothing on this bench starts as a shopping list if something in the pile will do. Old battery banks, forgotten phones, classroom computers, toy robots, action figures and four electronic busy boards are all fair game. First in line for surgery: a busy board shaped like a game controller. Good switches and lights come out. Bad cells go in the trash. The Parts Yard isn't a junk drawer. It's a waiting room.</p>
+        <details><summary>Open the log</summary>
+          <ul>
+            <li>Four electronic busy boards on hand. The game-controller one is the first donor.</li>
+            <li>Donor pool: power banks, old phones, the two Whiz Kids, toy robots, figures, LEGO, old computer parts</li>
+            <li>Safety story on file: the pink box of death (see Log 09)</li>
+          </ul>
+          <p class="nx"><b>PLAN</b>Harvest switches, lights, speakers, maybe the molded speaker chambers. Nothing has been pulled yet.</p>
+        </details>
+      </div>
+    </article>
+
+  </div>
+
+  <!-- DRAWING BOARD -->
+  <h2 class="fade-in">From the Drawing Board</h2>
+  <p class="wk-h2sub">Blueprints, slicer previews, screen mockups and character art. Plans and pictures of plans, not photos of finished hardware.</p>
+  <div class="wk-board fade-in">
+    <figure><a href="/images/workshop/psc1-device-reference.webp" target="_blank" rel="noopener"><img src="/images/workshop/psc1-device-reference.webp" width="1200" height="726" loading="lazy" alt="PSC tricorder reference sheet showing the clamshell closed, open with a watch in the door, and side views"></a><figcaption><b>PSC TRICORDER REFERENCE</b>The whole clamshell layout: top screen, print-in-place hinge, Watch4 pocket in the door.</figcaption></figure>
+    <figure><a href="/images/workshop/psc1-slicer-green-spacer.webp" target="_blank" rel="noopener"><img src="/images/workshop/psc1-slicer-green-spacer.webp" width="1000" height="750" loading="lazy" alt="Slicer preview of a yellow tricorder body on a green spacer"></a><figcaption><b>SLICER: GREEN SPACER</b>A tricorder body lined up for the printer. Slicer preview, not a photo of the print.</figcaption></figure>
+    <figure><a href="/images/workshop/psc1-slicer-door-underside.webp" target="_blank" rel="noopener"><img src="/images/workshop/psc1-slicer-door-underside.webp" width="1000" height="750" loading="lazy" alt="Slicer preview of the yellow tricorder showing a clean door underside"></a><figcaption><b>SLICER: CLEAN DOOR</b>Same body with a cleaner door underside.</figcaption></figure>
+    <figure><a href="/images/workshop/watch4-r3x-watchface.webp" target="_blank" rel="noopener"><img src="/images/workshop/watch4-r3x-watchface.webp" width="800" height="800" loading="lazy" alt="Round orange and purple watch face reading 10:24 with an R3X robot"></a><figcaption><b>R3X WATCHFACE</b>Design mockup for the Watch4. The readings are art.</figcaption></figure>
+    <figure><a href="/images/workshop/watch4-field-scanner-screen.webp" target="_blank" rel="noopener"><img src="/images/workshop/watch4-field-scanner-screen.webp" width="1000" height="667" loading="lazy" alt="Field Scanner screen mockup with atmosphere, magnetic field and tilt bars and a smiling R3X"></a><figcaption><b>FIELD SCANNER v0.1</b>Screen mockup for the scanner app. The numbers are art, not field readings.</figcaption></figure>
+    <figure><a href="/images/workshop/r3x-sensor-lab.webp" target="_blank" rel="noopener"><img src="/images/workshop/r3x-sensor-lab.webp" width="1200" height="868" loading="lazy" alt="R3X Sensor Lab screen with four camera modes: ASCII, CRT, thermal and lidar"></a><figcaption><b>R3X // SENSOR LAB</b>The scanner-and-salvage game prototype. Four ways to look at the same spooky room.</figcaption></figure>
+    <figure><a href="/images/workshop/butterfly-bezel-concept.webp" target="_blank" rel="noopener"><img src="/images/workshop/butterfly-bezel-concept.webp" width="868" height="803" loading="lazy" alt="Concept art of a Talking Whiz-Kid with two glowing screens and a keyboard in a circuit-trace bezel"></a><figcaption><b>BUTTERFLY: BEZEL CONCEPT</b>A daydream of Butterfly with a custom bezel. Concept art only. The real build plan is in Log 08.</figcaption></figure>
+    <figure><a href="/images/workshop/butterfly-contact-sheet.webp" target="_blank" rel="noopener"><img src="/images/workshop/butterfly-contact-sheet.webp" width="1000" height="1625" loading="lazy" alt="Contact sheet of 24 tape-measure photos of the Talking Whiz-Kid shell"></a><figcaption><b>BUTTERFLY: MEASURE EVERYTHING</b>Real photos. 24 shots with a tape measure, Nov 27. Measure twice, cut never.</figcaption></figure>
+    <figure><a href="/images/workshop/r3x-blue-pixel-art.webp" target="_blank" rel="noopener"><img src="/images/workshop/r3x-blue-pixel-art.webp" width="700" height="875" loading="lazy" alt="Pixel art of a blue retro robot with glowing cyan eyes"></a><figcaption><b>R3X, BLUE EDITION</b>Character art. Not the COJI robot, and not the figure.</figcaption></figure>
+  </div>
+
+  <section class="wk-close fade-in">
+    <p>More logs land as the photos come off the phone. If a machine breaks, it goes in here too. That's the deal.</p>
+    <p class="sig">// END OF TRANSMISSION. THE BENCH NEVER SLEEPS.</p>
+  </section>
+
+</article>
+</main>
+<footer>
+  <a href="/" class="site-footer-logo-link" aria-label="The JURN home"><img class="site-footer-logo" src="/images/jurn-logo.png" alt="The JURN" width="450" height="187" loading="lazy"></a>
+  <div class="footer-links">
+    <a href="/">&larr; Back to THE JURN</a>
+    <a href="https://www.youtube.com/@Spacetrucker138" target="_blank">YouTube</a>
+    <a href="https://discord.gg/4aWt5h52t" target="_blank">Discord</a>
+    <a href="https://ko-fi.com/spacetrucker" target="_blank">Ko-fi</a>
+    <a href="https://thejurn.fandom.com/wiki/TheJURN_Wiki" target="_blank">Afterverse Wiki</a>
+    <a href="mailto:contact@thejurn.com">Contact</a>
+  </div>
+  <p class="footer-contact">Comments &amp; inquiries: <a href="mailto:contact@thejurn.com">contact@thejurn.com</a></p>
+  <p>&copy; 2026 Spacetrucker's Pit Stop &mdash; The JURN. Amityville, NY. The dead never stop touring.</p>
+</footer>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    var targets = document.querySelectorAll('.fade-in');
+    if (!targets.length) return;
+    var observer = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting) { entry.target.classList.add('visible'); observer.unobserve(entry.target); }
+      });
+    }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+    targets.forEach(function(el) { observer.observe(el); });
+  });
+</script>
+
+<!-- R3X page tracker — REST only, no SDK, no conflicts -->
+<script>
+(function(){try{
+  if (location.hostname !== 'thejurn.com') return;
+  var p='workshop',b='https://pitstop-wall-default-rtdb.firebaseio.com/site/pages/';
+  fetch(b+p+'.json').then(function(r){return r.json()}).then(function(n){
+    fetch(b+p+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify((n||0)+1)});
+  }).catch(function(){});
+}catch(e){}})();
+</script>
+</body>
+</html>
