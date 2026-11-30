@@ -46,7 +46,7 @@
     GOLD_GEM_COLOR = "#ffd23f";
   // Grave Digger burst softening (slam + thrown bones + contact). 1.0 = original damage.
   const GRAVE_DIGGER_DMG_MULT = 0.8;
-  const GAME_VERSION = "v0.13.0"; // shown on the title screen and the pause menu
+  const GAME_VERSION = "v0.14.0"; // shown on the title screen and the pause menu
   const saveKey = "graveyard-shift-save-v1";
   const freshSave = () => ({
     wages: 0,
@@ -732,7 +732,7 @@
     {
       const cr = document.createElement("p");
       cr.className = "muted credit-line";
-      cr.innerHTML = `Made by Spacetrucker from the Pit Stop · Early access ${GAME_VERSION} · New: pick your stage at clock-in, damage numbers, band bios in the Compendium`;
+      cr.innerHTML = `Made by Spacetrucker from the Pit Stop · Early access ${GAME_VERSION} · New: smoother camera and hits`;
       c.appendChild(cr);
     }
     if (save.shifts > 0) {
@@ -1134,7 +1134,7 @@
     if (typeof back === "string") menuBack = back;
     mode = "options";
     panelShow(
-      `<div class="eyebrow">OPTIONS</div><h2>SOUND</h2><div class="volume-controls options-grid"><label>Music <input id="musicvol" type="range" min="0" max="1" step="0.05" value="${save.music}"><span id="musicval">${Math.round(save.music * 100)}%</span></label><label>Sound FX <input id="sfxvol" type="range" min="0" max="1" step="0.05" value="${save.sfx}"><span id="sfxval">${Math.round(save.sfx * 100)}%</span></label></div><h2>SCREEN</h2><div class="options-grid toggles"><label><input id="opt-shake" type="checkbox"${save.shake !== false ? " checked" : ""}> Screen shake</label><label><input id="opt-dmg" type="checkbox"${save.dmgNums !== false ? " checked" : ""}> Damage numbers</label></div><p class="muted">Saved on this browser's time card.</p>`,
+      `<div class="eyebrow">OPTIONS</div><h2>SOUND</h2><div class="volume-controls options-grid"><label>Music <input id="musicvol" type="range" min="0" max="1" step="0.05" value="${save.music}"><span id="musicval">${Math.round(save.music * 100)}%</span></label><label>Sound FX <input id="sfxvol" type="range" min="0" max="1" step="0.05" value="${save.sfx}"><span id="sfxval">${Math.round(save.sfx * 100)}%</span></label></div><h2>SCREEN</h2><div class="options-grid toggles"><label><input id="opt-shake" type="checkbox"${save.shake !== false ? " checked" : ""}> Screen shake &amp; hit pause</label><label><input id="opt-dmg" type="checkbox"${save.dmgNums !== false ? " checked" : ""}> Damage numbers</label></div><p class="muted">Saved on this browser's time card.</p>`,
     );
     const c = panel.firstElementChild;
     c.querySelector("#musicvol").oninput = (e) => {
@@ -2322,9 +2322,30 @@
     }
     return best;
   }
+  // v0.14: hard particle cap (lower on phones and small/old machines) so big fights never pile up thousands of specks
+  const LOW_END = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 4) <= 2;
+  const PARTICLE_CAP = LOW_END ? 140 : 260;
   function addParticle(x, y, color, n = 6, scale = 1) {
+    const room = PARTICLE_CAP - state.particles.length;
+    if (room <= 0) return;
+    n = Math.min(n, room);
     for (let i = 0; i < n; i++)
       state.particles.push({ x, y, vx: rand(-90, 90), vy: rand(-100, 80), life: rand(0.18, 0.6), max: 0.6, color, r: rand(2, 4) * scale });
+  }
+  // v0.14 hit feel: short hit-pause on meaningful hits only (boss hits, big kills, big hits on Hog), throttled so a
+  // crowd never makes the game stutter. Off together with screen shake.
+  let hitStop = 0,
+    hitStopNext = 0;
+  function hitPause(sec) {
+    if (save.shake === false || !state) return;
+    if (hitStopNext - state.t > 1) hitStopNext = 0; // a new shift started
+    if (state.t < hitStopNext) return;
+    hitStop = Math.max(hitStop, sec);
+    hitStopNext = state.t + 0.35;
+  }
+  function dustPuff(x, y, n = 2, color = "#8a7a66") {
+    const room = PARTICLE_CAP - state.particles.length;
+    for (let i = 0; i < Math.min(n, room); i++) state.particles.push({ x: x + rand(-5, 5), y: y + rand(-2, 2), vx: rand(-14, 14), vy: rand(-22, -8), life: rand(0.25, 0.4), max: 0.4, color, r: rand(2, 3), float: true });
   }
   let gangSharing = false;
   function flushDmgNum(e) {
@@ -2382,7 +2403,9 @@
     if (!e.flashAt || state.t - e.flashAt > 0.28) {
       e.flash = 0.1;
       e.flashAt = state.t;
+      e.sq = 1; // v0.14: tiny squash on a fresh hit
     }
+    if (e.boss && dealt >= e.maxHp * 0.04) hitPause(0.045);
     shake = Math.max(shake, e.boss ? 2 : 1);
     if (knock) {
       const d = dist(state.player, e) || 1;
@@ -2407,6 +2430,10 @@
   function killEnemy(e) {
     const i = state.enemies.indexOf(e);
     if (i < 0) return;
+    // v0.14: a little death puff for everyone, a hit-pause for bosses and the big guys
+    dustPuff(e.x, e.y + (e.r || 10) * 0.6, e.boss ? 8 : 3, e.boss ? "#bfae90" : "#7d7466");
+    if (e.boss) hitPause(0.06);
+    else if (e.type === "keeper" || e.type === "forklift_zombie" || (e.maxHp || 0) >= 120) hitPause(0.04);
     {
       const dx = dexBook(),
         key = e.boss ? e.bossId : e.type,
@@ -2630,13 +2657,19 @@
       d.age += dt;
       if (d.age > (d.burn ? 0.7 : d.boss ? 1.4 + (d.hold || 0) : d.s2 ? 1.1 : 0.48)) state.deaths.splice(state.deaths.indexOf(d), 1);
     }
-    for (const part of [...state.particles]) {
+    // v0.14: update in place (no copies or splices per particle) and trim to the cap, oldest first
+    const ps = state.particles;
+    let w = 0;
+    for (let i = 0; i < ps.length; i++) {
+      const part = ps[i];
       part.x += part.vx * dt;
       part.y += part.vy * dt;
       if (!part.float) part.vy += 120 * dt;
       part.life -= dt;
-      if (part.life <= 0) state.particles.splice(state.particles.indexOf(part), 1);
+      if (part.life > 0) ps[w++] = part;
     }
+    ps.length = w;
+    if (ps.length > PARTICLE_CAP) ps.splice(0, ps.length - PARTICLE_CAP);
   }
   const STAGE1_HP_RAMP = 220; // seconds per +100% enemy health on Stage 1 (lower = tougher monsters later in the shift)
   function addEnemy(type, bossId = null) {
@@ -4580,6 +4613,7 @@
     p.hurtAnim = 0.22;
     if (p.hp > 0) sfx("player_hurt", 1, () => audioBeep(95, 0.08, "sawtooth", 0.022));
     shake = Math.max(shake, shakeAmt);
+    if (amount >= 12) hitPause(0.05);
     addParticle(p.x, p.y, color, 7);
     if (p.hp <= 0) {
       finishRun(false);
@@ -4633,6 +4667,8 @@
       // Walk frames advance with distance actually travelled, so feet never slide (and pressing into a wall stops the cycle).
       const moved = Math.hypot(p.x - ox, p.y - oy);
       p.stride += moved;
+      p.dustAcc = (p.dustAcc || 0) + moved;
+      if (p.dustAcc > 26) ((p.dustAcc = 0), dustPuff(p.x, p.y + 13, 2));
       if (moved < 0.2 * p.speed * tm * dt) p.moving = false;
       p.dir = dirFromVector(dx, dy, p.dir);
       p.face = Math.atan2(dy, dx);
@@ -4711,6 +4747,7 @@
     const recycleDist = Math.hypot(VIEW_W, VIEW_H) * 1.6;
     for (const e of [...state.enemies]) {
       e.flash = Math.max(0, (e.flash || 0) - dt);
+      if (e.sq > 0) e.sq = Math.max(0, e.sq - dt / 0.14);
       const d = dist(p, e) || 1;
       e.attack -= dt;
       const flow = e.type === "ghost" || e.fly ? null : flowDir(e);
@@ -5812,7 +5849,7 @@
       g.globalAlpha = 1 - k * 0.75;
       drawTinted(im, frame * fs, row * fs, fs, fs, dx + (Math.random() < 0.5 ? -1 : 1), dy, fs, fs, flip, 0.35 + k * 0.5, k < 0.5 ? "#ff8a3d" : "#2b2630");
       g.globalAlpha = 1;
-    } else if (e.flash > 0) drawTinted(im, frame * fs, row * fs, fs, fs, dx, dy, fs, fs, flip, 0.45);
+    } else if (e.flash > 0) drawTinted(im, frame * fs, row * fs, fs, fs, dx, dy, fs, fs, flip, flashAmt(e));
     else if (e.prime && Math.floor(state.t * 16) % 2) drawTinted(im, frame * fs, row * fs, fs, fs, dx, dy, fs, fs, flip, 0.35, "#ff5a2a");
     else if (e.laserWind && Math.floor(state.t * (10 + 24 * (e.laserWind.t / LASER_WINDUP))) % 2) drawTinted(im, frame * fs, row * fs, fs, fs, dx, dy, fs, fs, flip, 0.55 + 0.3 * (e.laserWind.t / LASER_WINDUP), "#ff2a2a");
     else blit(im, frame * fs, row * fs, fs, fs, dx, dy, fs, fs, flip);
@@ -5893,6 +5930,16 @@
   front.height = view.height;
   const frontCtx = front.getContext("2d");
   frontCtx.imageSmoothingEnabled = false;
+  // v0.14: hat / shovel sweep / muzzle flash are drawn here and composited with the hero's own sub-pixel offset
+  const heroFx = document.createElement("canvas");
+  heroFx.width = view.width;
+  heroFx.height = view.height;
+  const heroFxCtx = heroFx.getContext("2d");
+  heroFxCtx.imageSmoothingEnabled = false;
+  let heroFxUsed = false;
+  // v0.14: render scale for the frame (the buffer is drawn 1px bigger than the view for the sub-pixel camera)
+  let RSX = 1,
+    RSY = 1;
   let g = viewCtx;
   let heroPending = null;
   let overlayArgs = null;
@@ -5926,7 +5973,7 @@
     const K = backK,
       dwS = Math.round(h.dw * K),
       dhS = Math.round(h.dh * K),
-      x = Math.round((h.cx + ox) * K - dwS / 2),
+      x = Math.round((h.cx + ox) * K) - (dwS >> 1),
       y = Math.round((h.feetY + oy) * K) - dhS,
       C = h.C;
     let src = h.sheet,
@@ -5950,6 +5997,23 @@
       heroTctx.globalCompositeOperation = "source-over";
       src = heroTint;
       sx0 = sy0 = 0;
+    }
+    // v0.14: speed afterimage (only when Hog is really flying along), two faint copies behind him
+    if (heroTrail.length && !h.flash) {
+      for (let i = 0; i < heroTrail.length; i++) {
+        const t = heroTrail[i],
+          tx = x + Math.round(t.dx * K),
+          ty = y + Math.round(t.dy * K);
+        ctx.globalAlpha = 0.1 + 0.08 * i;
+        if (h.flip) {
+          ctx.save();
+          ctx.translate(tx + dwS, ty);
+          ctx.scale(-1, 1);
+          ctx.drawImage(src, sx0, sy0, C, C, 0, 0, dwS, dhS);
+          ctx.restore();
+        } else ctx.drawImage(src, sx0, sy0, C, C, tx, ty, dwS, dhS);
+      }
+      ctx.globalAlpha = 1;
     }
     if (h.flip) {
       ctx.translate(x + dwS, y);
@@ -6177,8 +6241,8 @@
     // crisp-C: queue the hero for a screen-resolution draw straight from the sheet (see presentHero); same feet baseline
     // and centre as before, just not rounded to whole 1x-buffer pixels. Everything drawn from here on lands on `front`.
     {
-      const vsX = W / VIEW_W,
-        vsY = H / VIEW_H,
+      const vsX = RSX,
+        vsY = RSY,
         C = 64 * U;
       heroPending = {
         sheet,
@@ -6194,7 +6258,9 @@
         smooth: U > 1,
       };
       frontCtx.clearRect(0, 0, VIEW_W + 2, VIEW_H + 2);
-      g = frontCtx;
+      heroFxCtx.clearRect(0, 0, VIEW_W + 2, VIEW_H + 2);
+      heroFxUsed = true;
+      g = heroFxCtx;
     }
     if (p && state.weapons.gsprinkler?.level) drawHat(dx, dy, a, flash);
     hogDebug.drawn = true;
@@ -6220,6 +6286,7 @@
       g.fillRect(mx - 5, my - 1, 10, 2);
       g.fillRect(mx - 1, my - 5, 2, 10);
     }
+    if (heroPending) g = frontCtx; // everything after Hog in the depth sort goes on the front layer
   }
   // ---- Enemies ----
   function bossFrame(e) {
@@ -6250,6 +6317,7 @@
     }
     return [e.bossId === "widow" ? 0 : 1, Math.floor(state.t * 6 + (e.phase || 0)) % 4];
   }
+  const flashAmt = (e) => (e.flash > 0.068 ? 0.8 : 0.45); // v0.14: ~2 frames of bright white, then the soft flash
   function drawEnemy(e, sx, sy) {
     const flip = !!e.faceLeft;
     if (e.boss) {
@@ -6271,7 +6339,7 @@
         g.beginPath();
         g.ellipse(sx, sy + 26, 34 * bsc, 9 * bsc, 0, 0, TAU);
         g.fill();
-        if (e.flash > 0) drawTinted(sheet, frame * S, row * S, S, S, dx, dy, D, D, flip, 0.45);
+        if (e.flash > 0) drawTinted(sheet, frame * S, row * S, S, S, dx, dy, D, D, flip, flashAmt(e));
         else blit(sheet, frame * S, row * S, S, S, dx, dy, D, D, flip);
       }
       if (e.s2) drawBoss2Telegraph(e, sx, sy);
@@ -6319,7 +6387,7 @@
       const ga = e.type === "ghost" ? (e.enraged ? 0.9 : ghostAlpha(e)) : 1;
       if (ga < 1) g.globalAlpha = ga;
       if (e.enraged && !(e.flash > 0)) drawTinted(enemySheet, frame * 64, row * 64, 64, 64, dx, dy, size, size, flip, 0.55, "#ff2a1a");
-      else if (e.flash > 0) drawTinted(enemySheet, frame * 64, row * 64, 64, 64, dx, dy, size, size, flip, 0.45);
+      else if (e.flash > 0) drawTinted(enemySheet, frame * 64, row * 64, 64, 64, dx, dy, size, size, flip, flashAmt(e));
       else blit(enemySheet, frame * 64, row * 64, 64, 64, dx, dy, size, size, flip);
       g.globalAlpha = 1;
     }
@@ -6535,6 +6603,29 @@
     return { x: Math.round(clamp(px - VIEW_W / 2, 0, WORLD_W - VIEW_W)), y: Math.round(clamp(py - CAMERA_BIAS_Y - VIEW_H / 2, 0, WORLD_H - VIEW_H)) };
   }
   const CAMERA_BIAS_Y = 18;
+  // v0.14: unrounded target + a light critically-damped follow; the fraction is applied when the buffer is upscaled
+  function cameraTarget(px, py) {
+    return { x: clamp(px - VIEW_W / 2, 0, WORLD_W - VIEW_W), y: clamp(py - CAMERA_BIAS_Y - VIEW_H / 2, 0, WORLD_H - VIEW_H) };
+  }
+  let camF = null,
+    camState = null;
+  const CAM_FOLLOW = 14; // higher = tighter follow
+  function followCamera(px, py, dt) {
+    const t = cameraTarget(px, py);
+    if (!camF || camState !== state || Math.abs(t.x - camF.x) > 160 || Math.abs(t.y - camF.y) > 160 || mode === "title" || mode === "charselect") camF = { x: t.x, y: t.y };
+    else {
+      const k = 1 - Math.exp(-CAM_FOLLOW * dt);
+      camF.x += (t.x - camF.x) * k;
+      camF.y += (t.y - camF.y) * k;
+      if (Math.abs(t.x - camF.x) < 0.01) camF.x = t.x;
+      if (Math.abs(t.y - camF.y) < 0.01) camF.y = t.y;
+    }
+    camState = state;
+    camF.x = clamp(camF.x, 0, Math.max(0, WORLD_W - VIEW_W));
+    camF.y = clamp(camF.y, 0, Math.max(0, WORLD_H - VIEW_H));
+    return camF;
+  }
+  const heroTrail = [];
   let lastCam = { x: 0, y: 0 },
     frameStamp = 0;
   function drawWorld(camX, camY) {
@@ -6638,7 +6729,22 @@
       if (item.hog) {
         if (!cleanRender) drawHog(hx, hy);
         hogDrawn = true;
-      } else if (item.enemy) drawEnemy(item.enemy, Math.round(item.enemy.x - camX), Math.round(item.enemy.y - camY));
+      } else if (item.enemy) {
+        const e = item.enemy,
+          ex = Math.round(e.x - camX),
+          ey = Math.round(e.y - camY);
+        if (e.sq > 0 && !e.burnT) {
+          // v0.14: squash and stretch on hit, anchored at the feet (wider + shorter, easing back)
+          const a = (e.boss ? 0.035 : 0.08) * e.sq * e.sq,
+            fy = ey + (e.boss ? 25 : 12);
+          g.save();
+          g.translate(ex, fy);
+          g.scale(1 + a, 1 - a);
+          g.translate(-ex, -fy);
+          drawEnemy(e, ex, ey);
+          g.restore();
+        } else drawEnemy(e, ex, ey);
+      }
       else if (item.cameo) drawCameo(item.cameo, Math.round(item.cameo.x - camX), Math.round(item.cameo.y - camY));
       else if (item.decor) drawDecor(item.decor, Math.round(item.decor.x - camX), Math.round(item.decor.y - camY));
       else if (item.reward) drawReward(item.reward, Math.round(item.reward.x - camX), Math.round(item.reward.y - camY));
@@ -7406,30 +7512,117 @@
     ctx.fillStyle = "#9dff9d";
     lines.forEach((l, i) => ctx.fillText(l, 16, H - 132 + i * 16));
   }
+  // v0.14: render interpolation. Logic runs in fixed 1/60 s steps; positions are blended between the last two steps
+  // for drawing only, then put back. Big jumps (spawns, teleports) are never blended.
+  let interpA = 1,
+    shakeT = 0;
+  const interpLists = () => [state.enemies, state.projectiles, state.drops, state.particles];
+  function snapPrev() {
+    if (!state) return;
+    const p = state.player;
+    p._px = p.x;
+    p._py = p.y;
+    for (const l of interpLists()) for (const o of l) ((o._px = o.x), (o._py = o.y));
+    if (state.cameo) ((state.cameo._px = state.cameo.x), (state.cameo._py = state.cameo.y));
+  }
+  const interpSaved = [];
+  function lerpIn(o, a) {
+    if (o._px === undefined) return;
+    const dx = o.x - o._px,
+      dy = o.y - o._py;
+    if (dx * dx + dy * dy > 64 * 64) return;
+    interpSaved.push(o, o.x, o.y);
+    o.x = o._px + dx * a;
+    o.y = o._py + dy * a;
+  }
+  function applyInterp(a) {
+    interpSaved.length = 0;
+    if (!state || a >= 1 || mode !== "playing") return;
+    lerpIn(state.player, a);
+    for (const l of interpLists()) for (const o of l) lerpIn(o, a);
+    if (state.cameo) lerpIn(state.cameo, a);
+  }
+  function undoInterp() {
+    for (let i = 0; i < interpSaved.length; i += 3) ((interpSaved[i].x = interpSaved[i + 1]), (interpSaved[i].y = interpSaved[i + 2]));
+    interpSaved.length = 0;
+  }
   function draw(dt = 0) {
+    applyInterp(interpA);
+    try {
+      drawFrame(dt);
+    } finally {
+      undoInterp();
+    }
+  }
+  function drawFrame(dt = 0) {
     updateZoom(dt);
     syncBacking();
     const p = state?.player,
-      cam = photoCam ? cameraFor(photoCam[0], photoCam[1]) : cameraFor(p ? p.x : WORLD.startX, p ? p.y : WORLD.startY - 60);
+      cf = photoCam ? cameraTarget(photoCam[0], photoCam[1]) : followCamera(p ? p.x : WORLD.startX, p ? p.y : WORLD.startY - 60, dt),
+      cam = { x: Math.floor(cf.x), y: Math.floor(cf.y) },
+      fx = cf.x - cam.x,
+      fy = cf.y - cam.y,
+      vw = VIEW_W,
+      vh = VIEW_H,
+      K = backK;
     lastCam = cam;
-    drawWorld(cam.x, cam.y);
-    // Integer shake in buffer pixels keeps the upscale crisp.
+    RSX = W / vw;
+    RSY = H / vh;
+    heroFxUsed = false;
+    // the buffer gets one extra pixel row/column so the sub-pixel shift never shows an empty edge
+    VIEW_W = vw + 1;
+    VIEW_H = vh + 1;
+    try {
+      drawWorld(cam.x, cam.y);
+    } finally {
+      VIEW_W = vw;
+      VIEW_H = vh;
+    }
+    // v0.14 shake: smooth, decaying, in screen pixels (tiny hit nudges stay invisible, as before)
     let sx = 0,
       sy = 0;
     if (save.shake === false) shake = 0;
     if (shake > 0.5) {
-      const vs = viewScale();
-      sx = Math.round(Math.round(rand(-shake, shake) / vs) * vs);
-      sy = Math.round(Math.round(rand(-shake, shake) / vs) * vs);
-      shake *= 0.87;
+      shakeT += dt;
+      const amp = Math.max(0, shake - 1.5);
+      sx = Math.round(amp * (0.6 * Math.sin(shakeT * 61) + 0.4 * Math.sin(shakeT * 97 + 1.7)) * K) / K;
+      sy = Math.round(amp * (0.6 * Math.sin(shakeT * 71 + 0.6) + 0.4 * Math.sin(shakeT * 89 + 2.9)) * K) / K;
+      shake *= Math.pow(0.87, dt * 60);
     } else shake = 0;
+    // world layers: drawn on whole buffer pixels, shifted by the camera's leftover fraction in whole screen pixels
+    const ox = Math.round((sx - fx * RSX) * K) / K,
+      oy = Math.round((sy - fy * RSY) * K) / K,
+      bw = (vw + 1) * RSX,
+      bh = (vh + 1) * RSY;
     ctx.fillStyle = "#0b0d12";
     ctx.fillRect(0, 0, W, H);
-    ctx.drawImage(view, 0, 0, VIEW_W, VIEW_H, sx, sy, W, H);
+    ctx.drawImage(view, 0, 0, vw + 1, vh + 1, ox, oy, bw, bh);
     {
       const heroDrawn = !!heroPending;
-      presentHero(sx, sy);
-      if (heroDrawn) ctx.drawImage(front, 0, 0, VIEW_W, VIEW_H, sx, sy, W, H);
+      // the hero sits at his exact (unrounded) spot; his hat/sweep layer moves with him
+      let hox = ox,
+        hoy = oy;
+      if (heroDrawn && p) {
+        const hxT = p.x - cam.x,
+          hyT = p.y - cam.y;
+        hox = Math.round((ox + (hxT - Math.round(hxT)) * RSX) * K) / K;
+        hoy = Math.round((oy + (hyT - Math.round(hyT)) * RSY) * K) / K;
+        // speed afterimage
+        const fast = mode === "playing" && p.moving && p.speed >= 200;
+        if (fast && (!heroTrail.last || Math.hypot(p.x - heroTrail.last.x, p.y - heroTrail.last.y) > 7)) {
+          heroTrail.hist = heroTrail.hist || [];
+          heroTrail.hist.push({ x: p.x, y: p.y });
+          if (heroTrail.hist.length > 3) heroTrail.hist.shift();
+          heroTrail.last = { x: p.x, y: p.y };
+        }
+        if (!fast) heroTrail.hist = [];
+        heroTrail.length = 0;
+        const hist = heroTrail.hist || [];
+        for (let i = 0; i < hist.length - 1; i++) heroTrail.push({ dx: (hist[i].x - p.x) * RSX, dy: (hist[i].y - p.y) * RSY });
+      }
+      presentHero(hox, hoy);
+      if (heroDrawn && heroFxUsed) ctx.drawImage(heroFx, 0, 0, vw + 1, vh + 1, hox, hoy, bw, bh);
+      if (heroDrawn) ctx.drawImage(front, 0, 0, vw + 1, vh + 1, ox, oy, bw, bh);
       if (overlayArgs) {
         const o = overlayArgs;
         overlayArgs = null;
@@ -7451,9 +7644,9 @@
       }
       return;
     }
-    if (save.dmgNums !== false && (mode === "playing" || mode === "paused" || mode === "levelup" || mode === "loot")) drawDmgNums(cam, sx, sy);
+    if (save.dmgNums !== false && (mode === "playing" || mode === "paused" || mode === "levelup" || mode === "loot")) drawDmgNums(cf, sx, sy);
     drawHud();
-    drawHudExtras(cam);
+    drawHudExtras(cf);
     if (state.clockBoom) drawClockBoom(state.clockBoom); // the blast sits on top of the minimap and boss bar
     if (state.sunrise?.countdown != null && !state.sunrise.done) {
       const n = Math.max(1, Math.ceil(state.sunrise.countdown)),
@@ -7518,15 +7711,33 @@
       ctx.textAlign = "left";
     }
   }
+  // v0.14: fixed 60 Hz game logic. Real time still drives it 1:1 (same 0.05 s cap per frame as before), so game
+  // speed is unchanged; 120/144 Hz screens just draw blended frames in between.
+  const STEP = 1 / 60;
+  let stepAcc = 0;
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     fps = fps * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05;
     if (state && (mode === "gameover" || mode === "victory")) state.endT = (state.endT || 0) + dt;
     musicTick(dt);
     if (!photoFreeze) {
       pollPad(dt);
-      update(dt);
+      stepAcc += dt;
+      let n = 0;
+      while (stepAcc >= STEP - 1e-6 && n < 4) {
+        stepAcc -= STEP;
+        n++;
+        if (hitStop > 0) {
+          hitStop -= STEP;
+          continue;
+        }
+        snapPrev();
+        update(STEP);
+      }
+      if (stepAcc < 0) stepAcc = 0;
+      if (n === 4) stepAcc = Math.min(stepAcc, STEP);
+      interpA = hitStop > 0 ? 1 : clamp(stepAcc / STEP, 0, 1);
     }
     draw(dt);
     requestAnimationFrame(frame);
@@ -7794,6 +8005,7 @@
     window.__qa = {
       sfxInfo: () => ({ can: SFX_CAN, ext: AUDIO_EXT, buffers: Object.keys(sfxBuf), ctx: audio && audio.state, defs: Object.keys(SFX_DEF), stats: sfxStats, bad: Object.keys(sfxBad), pools: Object.fromEntries(Object.entries(sfxPool).map(([n, p]) => [n, p.map((a) => ({ rs: a.readyState, err: a.error ? a.error.code : 0, dur: a.duration }))])) }),
       sfx,
+      feel: () => ({ camF, interpA, hitStop, PARTICLE_CAP, particles: state ? state.particles.length : 0, STEP, trail: heroTrail.length }),
       get worldCanvas() {
         return g.canvas;
       },
