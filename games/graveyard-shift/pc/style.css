@@ -187,3 +187,10 @@ body.touch .version-tag{top:auto;bottom:6px;right:6px;transform:rotate(-3deg)}
 @media(max-width:620px){.choice-evo{font-size:9px;margin-top:4px;padding:3px 5px}.choice-evo b{font-size:9px!important}}
 .dex-card .dex-evo b,.dex-card .dex-evo .ok{display:inline!important;font:inherit!important;font-weight:bold!important;color:#f2a6ff!important;margin:0!important}
 .dex-card .dex-evo b.ok{color:#8ff0a0!important}
+/* v0.13 */
+.stage-pick{margin:4px 0 10px}.stage-pick .game-btn.on{background:#355953;border-color:#77b8a4}.stage-pick .game-btn{min-width:0;font-size:14px;padding:7px 12px}.stage-pick .game-btn.locked{opacity:.55;cursor:not-allowed;border-style:dashed}
+.teaser-card{margin:12px auto;max-width:520px;padding:10px 14px;border:2px dashed #77b8a4;background:#12201dcc;color:#cfe8df}.teaser-card b{display:block;font:18px ui-monospace,monospace;letter-spacing:2px;color:#9fe0c9}.teaser-card span{font-size:13px}
+.card .credit-line{font-size:12px;margin-top:10px}.card .credit-line a,.card .muted a{color:#9fe0c9}
+.title-card .credit-line{font-size:11px;margin-top:4px;opacity:.9}
+.options-grid.toggles label{display:flex;align-items:center;gap:8px;justify-content:center;cursor:pointer}.options-grid.toggles input{width:18px;height:18px;accent-color:#77b8a4}
+footer{flex-wrap:nowrap;font-size:clamp(11px,1.15vw,16px)}footer span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}footer #save-status{flex:none}
