@@ -11,6 +11,8 @@
     H = canvas.height,
     TAU = Math.PI * 2,
     URLQ = new URLSearchParams(location.search),
+    // dev switches (?qa, ?debug, ?testbox) only work on a local copy, never on the live site
+    DEV_HOST = location.protocol === "file:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname),
     WORLD_ZOOM = Math.max(1, Math.min(5, Number(URLQ.get("zoom")) || 3)),
     BASE_VIEW_W = Math.round(W / WORLD_ZOOM),
     BASE_VIEW_H = Math.round(H / WORLD_ZOOM),
@@ -44,7 +46,7 @@
     GOLD_GEM_COLOR = "#ffd23f";
   // Grave Digger burst softening (slam + thrown bones + contact). 1.0 = original damage.
   const GRAVE_DIGGER_DMG_MULT = 0.8;
-  const GAME_VERSION = "v0.12.0"; // shown on the title screen and the pause menu
+  const GAME_VERSION = "v0.13.0"; // shown on the title screen and the pause menu
   const saveKey = "graveyard-shift-save-v1";
   const freshSave = () => ({
     wages: 0,
@@ -59,6 +61,9 @@
     dex: { w: {}, e: {}, b: {} }, // compendium: weapons owned, monster kills, boss kills (0 = met, not beaten yet)
     chars: {}, // v18: unlocked playable characters (Grave Hog + his new look are always available)
     char: "hog", // v18: last picked character
+    shake: true, // v0.13: screen shake on/off (Options)
+    dmgNums: true, // v0.13: floating damage numbers on/off (Options)
+    stagePick: 1, // v0.13: last stage picked at clock-in
   });
   let save = freshSave();
   try {
@@ -158,7 +163,7 @@
     toastUntil = 0,
     audio = null,
     pendingLevelUps = 0,
-    debugMode = URLQ.has("debug"),
+    debugMode = DEV_HOST && URLQ.has("debug"),
     showBigMap = false,
     assetsReady = false,
     fps = 60,
@@ -168,7 +173,16 @@
     photoCam = null; // QA/screenshot only: frame a landmark instead of following Hog // QA only: hides Hog + vignette for pixel-shift (shimmer) comparisons
   // v16: the user's music pack. One looping track per screen (title / Stage 1 / Stage 2), crossfaded over
   // MUSIC_FADE seconds by musicTick(); the Music slider scales everything and 0 means silent (tracks paused).
-  const MUSIC_FILES = { title: "assets/music/Title.ogg", stage1: "assets/music/stage1.ogg", stage2: "assets/music/stage2.ogg" };
+  // v0.13: browsers that can't play Ogg (older Safari) get the .m4a copies of the same files
+  const CAN_OGG = (() => {
+    try {
+      return !!new Audio().canPlayType('audio/ogg; codecs="vorbis"');
+    } catch {
+      return false;
+    }
+  })();
+  const AUDIO_EXT = CAN_OGG ? "ogg" : "m4a";
+  const MUSIC_FILES = { title: `assets/music/Title.${AUDIO_EXT}`, stage1: `assets/music/stage1.${AUDIO_EXT}`, stage2: `assets/music/stage2.${AUDIO_EXT}` };
   const MUSIC_FADE = 1.2;
   const musicEls = {},
     musicStats = { starts: {}, switches: 0, errors: {} };
@@ -177,7 +191,16 @@
     a.loop = true;
     a.preload = "auto";
     a.volume = 0;
-    a.addEventListener("error", () => (musicStats.errors[n] = true));
+    a.addEventListener("error", () => {
+      // v0.13: a failed download gets one more try a moment later instead of staying silent all session
+      if (a._retried) return (musicStats.errors[n] = true);
+      a._retried = true;
+      setTimeout(() => {
+        a.src = src + "?retry=1";
+        a.load();
+        if (musicOn && musicWant === n) a.play().catch(() => {});
+      }, 2500);
+    });
     musicEls[n] = a;
   }
   let musicWant = "title",
@@ -248,10 +271,10 @@
     digger: "assets/grave-digger-v7.png", // v7: the user's cleaned Grave Digger (4x4 frames, 160px)
     bosses: "assets/bosses-v7.png", // v7: Widow + King at the Digger's size (4x2 frames, 160px)
     qdtomb: "assets/landmark-qd-tomb.png", // v7: The Tomb of Questionable Decisions
-    icons: "assets/weapon-icons-ai.png",
-    ai: "assets/cemetery-ai.png",
+    icons: "assets/weapon-icons.png",
+    cem: "assets/cemetery-props.png",
     p5: "assets/props-v5.png",
-    fx: "assets/weapons-ai.png",
+    fx: "assets/weapon-fx.png",
     ground: "assets/ground-v5.png",
     tomb: "assets/landmark-tomb.png",
     gate: "assets/landmark-gate.png",
@@ -339,7 +362,7 @@
   const hogSheet = IMAGES.hog,
     enemySheet = IMAGES.enemy,
     weaponIcons = IMAGES.icons,
-    cemeteryProps = IMAGES.ai,
+    cemeteryProps = IMAGES.cem,
     weaponFx = IMAGES.fx,
     groundTexture = IMAGES.ground,
     diggerSheet = IMAGES.digger,
@@ -500,9 +523,9 @@
     sfxLast = {},
     sfxBad = {},
     sfxStats = { played: 0, throttled: 0, fallback: 0, capped: 0, byName: {} };
-  const SFX_CAN = (() => {
+  const SFX_CAN = CAN_OGG || (() => {
     try {
-      return !!new Audio().canPlayType('audio/ogg; codecs="vorbis"');
+      return !!new Audio().canPlayType("audio/mp4");
     } catch {
       return false;
     }
@@ -510,20 +533,65 @@
   const SFX_ALL = {};
   for (const [n, d] of Object.entries(SFX_DEF)) SFX_ALL[n] = { file: n, vol: d[0], gap: d[1], pool: d[2], rate: 1 };
   for (const [n, d] of Object.entries(SFX_VAR)) SFX_ALL[n] = { file: d[0], vol: d[1], gap: d[2], pool: d[3], rate: d[4] };
-  if (SFX_CAN)
-    for (const [n, def] of Object.entries(SFX_ALL))
-      sfxPool[n] = Array.from({ length: def.pool }, () => {
-        const a = new Audio(`assets/sfx/${def.file}.ogg`);
-        a.preload = "auto";
-        if (def.rate !== 1) a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false;
-        a.addEventListener("error", () => (sfxBad[n] = true));
-        return a;
+  // v0.13: sounds play through Web Audio (decoded once, instant, layered). Each file is downloaded once with
+  // retries; decoding waits for the first click/key (the audio context only exists after a gesture).
+  // Plain <audio> pools are the fallback (opened from a folder, or before decoding finishes) and are built on demand.
+  const sfxUrl = (file) => `assets/sfx/${file}.${AUDIO_EXT}`;
+  const SFX_FILES = [...new Set(Object.values(SFX_ALL).map((d) => d.file))];
+  const sfxRaw = {},
+    sfxBuf = {},
+    sfxLive = {};
+  let sfxLiveTotal = 0,
+    sfxDecodeStarted = false;
+  function fetchRetry(url, tries = 3, wait = 1200) {
+    return fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.arrayBuffer();
+      })
+      .catch((e) => (tries > 1 ? new Promise((res) => setTimeout(res, wait)).then(() => fetchRetry(url, tries - 1, wait * 2)) : Promise.reject(e)));
+  }
+  if (SFX_CAN && window.fetch && location.protocol !== "file:") for (const f of SFX_FILES) sfxRaw[f] = fetchRetry(sfxUrl(f)).catch(() => null);
+  function decodeSfx() {
+    if (sfxDecodeStarted || !audio) return;
+    sfxDecodeStarted = true;
+    for (const f of SFX_FILES) {
+      if (!sfxRaw[f]) continue;
+      sfxRaw[f]
+        .then(
+          (ab) =>
+            ab &&
+            new Promise((res, rej) => {
+              const r = audio.decodeAudioData(ab, res, rej);
+              if (r && r.catch) r.catch(() => {});
+            }),
+        )
+        .then((b) => b && (sfxBuf[f] = b))
+        .catch(() => {});
+    }
+  }
+  function sfxPoolFor(n) {
+    if (sfxPool[n]) return sfxPool[n];
+    const def = SFX_ALL[n];
+    return (sfxPool[n] = Array.from({ length: def.pool }, () => {
+      const a = new Audio(sfxUrl(def.file));
+      a.preload = "auto";
+      if (def.rate !== 1) a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false;
+      a.addEventListener("error", () => {
+        if (a._retried) return (sfxBad[n] = true); // second failure: fall back to the bleep
+        a._retried = true;
+        setTimeout(() => {
+          a.src = sfxUrl(def.file) + "?retry=1";
+          a.load();
+        }, 2000);
       });
+      return a;
+    }));
+  }
   function sfx(name, vol = 1, fallback, rate) {
     if (save.sfx === 0) return;
-    const def = SFX_ALL[name],
-      pool = sfxPool[name];
-    if (!def || !pool || sfxBad[name]) {
+    const def = SFX_ALL[name];
+    if (!def || !SFX_CAN || sfxBad[name]) {
       sfxStats.fallback++;
       if (fallback) fallback();
       return;
@@ -533,7 +601,39 @@
       sfxStats.throttled++;
       return;
     }
-    let voices = 0;
+    const r = rate ?? def.rate,
+      level = Math.max(0, Math.min(1, def.vol * vol * save.sfx)),
+      buf = sfxBuf[def.file];
+    if (buf && audio && audio.state === "running") {
+      if (sfxLiveTotal >= SFX_MAX_VOICES || (sfxLive[name] || 0) >= def.pool) {
+        sfxStats.capped++;
+        return;
+      }
+      try {
+        const src = audio.createBufferSource(),
+          gn = audio.createGain();
+        src.buffer = buf;
+        src.playbackRate.value = r;
+        gn.gain.value = level;
+        src.connect(gn);
+        gn.connect(audio.destination);
+        sfxLiveTotal++;
+        sfxLive[name] = (sfxLive[name] || 0) + 1;
+        src.onended = () => {
+          sfxLiveTotal--;
+          sfxLive[name]--;
+          src.disconnect();
+          gn.disconnect();
+        };
+        src.start();
+        sfxLast[name] = now;
+        sfxStats.played++;
+        sfxStats.byName[name] = (sfxStats.byName[name] || 0) + 1;
+        return;
+      } catch {}
+    }
+    const pool = sfxPoolFor(name);
+    let voices = sfxLiveTotal;
     for (const pl of Object.values(sfxPool)) for (const a of pl) if (!a.paused && !a.ended) voices++;
     const a = pool.find((x) => x.paused || x.ended);
     if (voices >= SFX_MAX_VOICES || !a) {
@@ -541,8 +641,7 @@
       return;
     }
     sfxLast[name] = now;
-    a.volume = Math.max(0, Math.min(1, def.vol * vol * save.sfx));
-    const r = rate ?? def.rate;
+    a.volume = level;
     if (rate != null) a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false; // let the rate shift the pitch
     if (r !== 1 || a.playbackRate !== 1) a.playbackRate = r;
     try {
@@ -574,6 +673,7 @@
       } catch {}
     }
     if (audio?.state === "suspended") audio.resume();
+    decodeSfx();
     if (musicOn) musicStart(musicWant); // first click/key: browsers only allow music after a gesture
   }
   function panelShow(html) {
@@ -629,6 +729,12 @@
       const vt = panel.querySelector(".version-tag");
       if (vt) vt.style.pointerEvents = "none"; // never let the version sticker eat taps meant for the test button
     }
+    {
+      const cr = document.createElement("p");
+      cr.className = "muted credit-line";
+      cr.innerHTML = `Made by Spacetrucker from the Pit Stop · Early access ${GAME_VERSION} · New: pick your stage at clock-in, damage numbers, band bios in the Compendium`;
+      c.appendChild(cr);
+    }
     if (save.shifts > 0) {
       const p = document.createElement("p");
       p.className = "muted";
@@ -673,6 +779,7 @@
     mode = "charselect";
     if (!charUnlocked(save.char) || !CHAR_BY[save.char]) save.char = "hog";
     let pick = save.char;
+    let stagePick = save.stage2Unlocked && save.stagePick === 2 ? 2 : 1;
     const n = CHARS.filter((c) => charUnlocked(c.id)).length;
     panelShow(
       `<div class="eyebrow">WHO'S WORKING TONIGHT?</div><h2>CLOCK IN</h2><p class="muted">${n} of ${CHARS.length} on the roster. Locked characters show what it takes to hire them.</p><div class="char-grid">${CHARS.map((ch) => {
@@ -705,8 +812,33 @@
       cancelAnimationFrame(selRaf);
       save.char = pick;
       saveGame();
-      startRun(1);
+      startRun(save.stage2Unlocked && stagePick === 2 ? 2 : 1);
     };
+    // v0.13: once the Mega Mart is unlocked, either stage can be started from here
+    const stRow = document.createElement("div");
+    stRow.className = "button-row stage-pick";
+    const stBtns = [
+      [1, "STAGE 1 · CEMETERY", true],
+      [2, save.stage2Unlocked ? "STAGE 2 · MEGA MART" : "STAGE 2 · 🔒 CLEAR STAGE 1", save.stage2Unlocked],
+      [3, "STAGE 3 · ??? COMING SOON", false],
+    ].map(([st, label, ok]) => {
+      const b = btn(label, () => {
+        stagePick = st;
+        save.stagePick = st;
+        stBtns.forEach((x) => x.classList.toggle("on", x.dataset.stage === String(st)));
+        sfx("ui_click", 1, () => audioBeep(520, 0.05, "square", 0.02));
+      });
+      b.dataset.stage = st;
+      b.classList.add("stage-btn");
+      if (st === stagePick) b.classList.add("on");
+      if (!ok) {
+        b.disabled = true;
+        b.classList.add("locked");
+      }
+      stRow.appendChild(b);
+      return b;
+    });
+    card.querySelector(".char-grid").before(stRow); // above the roster, so the stage choice is seen without scrolling
     addButtons(card, [
       ["CLOCK IN ▶", go, "primary"],
       ["◀ BACK", () => (cancelAnimationFrame(selRaf), showTitle())],
@@ -761,7 +893,7 @@
     mode = "ending";
     playMusic("title");
     panelShow(
-      `<div class="eyebrow">THE END… OR IS IT?</div><h2>GRAVE HOG SURVIVED THE MEGA MART</h2><p>Two shifts. Six bosses. Zero overtime pay.</p><p class="status-line">MEGA MART CLEARED ${save.megaMartClears}× · WAGES ${save.wages}</p>`,
+      `<div class="eyebrow">THE END… OR IS IT?</div><h2>GRAVE HOG SURVIVED THE MEGA MART</h2><p>Two shifts. Six bosses. Zero overtime pay.</p><p class="status-line">MEGA MART CLEARED ${save.megaMartClears}× · WAGES ${save.wages}</p><div class="teaser-card"><b>NEXT SHIFT: STAGE 3 · ???</b><span>Coming soon to early access. Grave Hog's night isn't over yet.</span></div>${creditHTML()}`,
     );
     addButtons(panel.firstElementChild, [
       ["WAKE UP AND START OVER", () => startRun(1), "primary"],
@@ -769,6 +901,8 @@
       ["EXIT", exitGame, "danger"],
     ]);
   }
+  // v0.13: credit + one quiet, optional link to the JURN (opens in a new tab only if clicked)
+  const creditHTML = () => `<p class="muted credit-line">Made by Spacetrucker from the Pit Stop · <a href="https://thejurn.com/" target="_blank" rel="noopener">More from the JURN at thejurn.com</a></p>`;
   // Browsers only let a page close a tab the page itself opened, so Exit tries, then falls back to a goodbye screen.
   function exitGame() {
     try {
@@ -789,7 +923,7 @@
     );
     addButtons(panel.firstElementChild, [
       ["BACK", showTitle, "primary"],
-      ["START SHIFT", startRun],
+      ["START SHIFT", () => showCharSelect()],
     ]);
   }
   // ---- Compendium: every weapon, monster and boss you've found (saved forever). Unknown ones are silhouettes. ----
@@ -809,13 +943,32 @@
     security_drone: "Hovers, zaps, and calls for backup.",
     forklift_zombie: "OSHA violation on wheels. Do not stand in front of it.",
   };
+  // v0.13: CAST tab bios (kept to what the JURN wiki says about each of them)
+  const CAST_BIO = {
+    hog: "A crypt hog from the Graveyard Dimension. Self-appointed groundskeeper and unofficial JURN roadie. Actual authority: none whatsoever.",
+    vox: "Vox De Gaunt, lead vocalist of The JURN. Wherever The JURN turn up, Vox is already waiting at the microphone.",
+    trashqueen: "Undead horror-punk singer and a recurring friend of The JURN. Always leaving. Always returning.",
+    dieanna: "DieAnna Graves, Graveyard Dimension resident, Graveyard Gazette pin-up and Grave Hog's close friend. Beauty never dies.",
+    riff: "Riff-Rot, The JURN's lead guitarist and sound surgeon. If it sounds wrong, you haven't turned enough knobs.",
+    taz: "Taz De Gaunt, The JURN's bassist and Vox's little brother. Dug graves before he played bass. The band's Chaos Engine.",
+    bonecrush: "Sir Bonecrush, The JURN's drummer. Once a knight. He has died many times. Literally.",
+    v1sion: "A goon from V1SION, the NeuraNest Institute's corporate rock act. Engineered for compliance. Optimized for silence.",
+  };
+  const CAST_CAMEO = { id: "cameo_tq", name: "Sighting: Trash Queen", line: "Spotted in the middle of the cemetery on a night shift. Bump into her and she's gone. Always leaving." };
   const DEX_ENEMY_ROW = { zombie: 0, skeleton: 1, hand: 2, ghost: 3, worm: 4, keeper: 5 };
   function drawDexArt(c, kind, id, known) {
     const x = c.getContext("2d");
     x.clearRect(0, 0, c.width, c.height);
     x.imageSmoothingEnabled = false;
     const W2 = c.width;
-    if (kind === "w") drawUpgradeIcon(c, id);
+    if (kind === "c") {
+      const ch = CHAR_BY[id === "cameo_tq" ? "trashqueen" : id],
+        im = ch && (id === "cameo_tq" ? IMAGES.trashQueen : IMAGES[ch.portrait]);
+      if (ready(im)) {
+        if (id === "cameo_tq") x.drawImage(im, 0, 0, 84, 80, 0, 2, W2, W2 * 0.95);
+        else x.drawImage(im, 0, 0, im.naturalWidth || im.width, im.naturalHeight || im.height, 0, 0, W2, W2);
+      }
+    } else if (kind === "w") drawUpgradeIcon(c, id);
     else if (kind === "e") {
       if (DEX_ENEMY_ROW[id] !== undefined) ready(enemySheet) && x.drawImage(enemySheet, 0, DEX_ENEMY_ROW[id] * 64, 64, 64, 0, 0, W2, W2);
       else {
@@ -847,19 +1000,23 @@
         w: ALL_WEAPONS().map((id) => ({ id, known: !!dx.w[id], name: id === "shovel" ? "Shovel" : UPGRADES.find((u) => u.id === id)?.title || id, line: (UPGRADES.find((u) => u.id === id)?.desc || "") + evoDexLine(id), stat: "" })),
         e: [...Object.keys(TYPES), ...Object.keys(TYPES2)].map((id) => ({ id, known: dx.e[id] !== undefined, name: (TYPES[id] || TYPES2[id]).name, line: DEX_LORE[id] || "", stat: `Killed: ${dx.e[id] || 0}`, stage: TYPES[id] ? 1 : 2 })),
         b: Object.keys(BOSS).map((id) => ({ id, known: dx.b[id] !== undefined, name: BOSS[id].name, line: `“${BOSS[id].taunt}”`, stat: dx.b[id] ? `Defeated: ${dx.b[id]}` : "Not defeated yet", stage: BOSS[id].s2 ? 2 : 1 })),
+        c: [
+          ...CHARS.filter((ch) => ch.id !== "hog2").map((ch) => ({ id: ch.id, known: charUnlocked(ch.id), name: ch.name, line: CAST_BIO[ch.id] || ch.role, stat: "", hint: ch.hint ? `Hire them: ${ch.hint}` : "" })),
+          { ...CAST_CAMEO, known: !!save.cameoSeen, stat: "", hint: "Somebody's hanging around the cemetery. Keep your eyes open." },
+        ],
       },
       list = lists[tab],
       found = list.filter((r) => r.known).length,
-      label = { w: "WEAPONS", e: "MONSTERS", b: "BOSSES" };
+      label = { w: "WEAPONS", e: "MONSTERS", b: "BOSSES", c: "CAST" };
     panelShow(
-      `<div class="eyebrow">THE GRAVEYARD SHIFT</div><h2>COMPENDIUM</h2><div class="dex-tabs">${["w", "e", "b"]
+      `<div class="eyebrow">THE GRAVEYARD SHIFT</div><h2>COMPENDIUM</h2><div class="dex-tabs">${["w", "e", "b", "c"]
         .map((k) => `<button class="game-btn${k === tab ? " primary" : ""}" data-tab="${k}">${label[k]} ${lists[k].filter((r) => r.known).length}/${lists[k].length}</button>`)
         .join("")}</div><div class="dex-grid">${list
         .map(
           (r, i) =>
-            `<div class="dex-card${r.known ? "" : " unknown"}"><canvas width="48" height="48" data-i="${i}"></canvas><div><b>${r.known ? r.name : "???"}</b><p>${r.known ? r.line : r.stage === 2 ? "Haunts the Mega Mart." : tab === "w" ? "Pick it up on a shift to learn more." : "Lurks somewhere in the cemetery."}</p>${r.known && r.stat ? `<span class="dex-stat">${r.stat}</span>` : ""}</div></div>`,
+            `<div class="dex-card${r.known ? "" : " unknown"}"><canvas width="48" height="48" data-i="${i}"></canvas><div><b>${r.known ? r.name : "???"}</b><p>${r.known ? r.line : tab === "c" ? r.hint : r.stage === 2 ? "Haunts the Mega Mart." : tab === "w" ? "Pick it up on a shift to learn more." : "Lurks somewhere in the cemetery."}</p>${r.known && r.stat ? `<span class="dex-stat">${r.stat}</span>` : ""}</div></div>`,
         )
-        .join("")}</div><p class="muted">${found} of ${list.length} ${label[tab].toLowerCase()} found.</p>`,
+        .join("")}</div><p class="muted">${found} of ${list.length} ${label[tab].toLowerCase()} found.${tab === "c" ? ` <a href="https://thejurn.com/" target="_blank" rel="noopener">Meet the band at thejurn.com</a>` : ""}</p>`,
     );
     const card = panel.firstElementChild;
     card.querySelectorAll(".dex-grid canvas").forEach((c) => {
@@ -977,7 +1134,7 @@
     if (typeof back === "string") menuBack = back;
     mode = "options";
     panelShow(
-      `<div class="eyebrow">OPTIONS</div><h2>SOUND</h2><div class="volume-controls options-grid"><label>Music <input id="musicvol" type="range" min="0" max="1" step="0.05" value="${save.music}"><span id="musicval">${Math.round(save.music * 100)}%</span></label><label>Sound FX <input id="sfxvol" type="range" min="0" max="1" step="0.05" value="${save.sfx}"><span id="sfxval">${Math.round(save.sfx * 100)}%</span></label></div><p class="muted">Saved on this browser's time card.</p>`,
+      `<div class="eyebrow">OPTIONS</div><h2>SOUND</h2><div class="volume-controls options-grid"><label>Music <input id="musicvol" type="range" min="0" max="1" step="0.05" value="${save.music}"><span id="musicval">${Math.round(save.music * 100)}%</span></label><label>Sound FX <input id="sfxvol" type="range" min="0" max="1" step="0.05" value="${save.sfx}"><span id="sfxval">${Math.round(save.sfx * 100)}%</span></label></div><h2>SCREEN</h2><div class="options-grid toggles"><label><input id="opt-shake" type="checkbox"${save.shake !== false ? " checked" : ""}> Screen shake</label><label><input id="opt-dmg" type="checkbox"${save.dmgNums !== false ? " checked" : ""}> Damage numbers</label></div><p class="muted">Saved on this browser's time card.</p>`,
     );
     const c = panel.firstElementChild;
     c.querySelector("#musicvol").oninput = (e) => {
@@ -992,6 +1149,8 @@
       saveGame();
     };
     c.querySelector("#sfxvol").onchange = () => sfx("pickup", 3); // preview at the new level
+    c.querySelector("#opt-shake").onchange = (e) => ((save.shake = e.target.checked), saveGame());
+    c.querySelector("#opt-dmg").onchange = (e) => ((save.dmgNums = e.target.checked), saveGame());
     addButtons(c, [menuBackBtn()]);
   }
   // v16: Trash Queen cameo — Stage 1 only, once per run. Stands near the middle of the cemetery; when Grave Hog bumps
@@ -1023,6 +1182,11 @@
       if (Math.hypot(p.x - c.x, p.y - c.y) < p.r + 18) {
         c.run = true;
         state.cameoBumps = (state.cameoBumps || 0) + 1;
+        if (!save.cameoSeen) {
+          save.cameoSeen = true;
+          saveGame();
+          toastMsg("Was that Trash Queen? New Compendium entry: CAST.");
+        }
       }
       return;
     }
@@ -1216,26 +1380,26 @@
     GROUND_T = 128,
     PATHLIKE = new Set([1, 2, 5, 6]);
   // Sprite definitions. src: atlas key + source rect; foot: [w, h, offsetY] collision box above the base point.
-  const AI = (c, r) => ["ai", c * 64, r * 64, 64, 64];
+  const CEM = (c, r) => ["cem", c * 64, r * 64, 64, 64];
   const P5 = (i) => ["p5", (i % 4) * 64, Math.floor(i / 4) * 64, 64, 64];
   const KINDS = {
-    grave: { src: AI(0, 1), foot: [34, 14, 2] },
-    grave2: { src: AI(1, 1), foot: [34, 14, 2] },
-    crypt: { src: AI(2, 1), foot: [56, 24, 2] },
-    fence: { src: AI(3, 1), foot: [64, 16, 1] },
-    fence_v: { src: AI(5, 1), foot: [30, 32, 0] },
-    hedge: { src: AI(5, 1), foot: [56, 22, 2] },
-    tree: { src: AI(0, 2), foot: [18, 12, 2] },
-    bush: { src: AI(1, 2), solid: false },
-    open_grave: { src: AI(2, 2), foot: [30, 30, 10], flat: true },
-    coffin: { src: AI(3, 2), foot: [32, 18, 6] },
-    lamp: { src: AI(4, 2), foot: [10, 8, 1] },
-    statue: { src: AI(5, 2), foot: [28, 16, 2] },
-    wall: { src: AI(0, 3), foot: [64, 22, 2] },
-    celtic: { src: AI(2, 3), foot: [48, 14, 2] },
-    grave_broken: { src: AI(2, 3), foot: [48, 14, 2] },
-    flowers: { src: AI(4, 3), solid: false },
-    blot: { src: AI(5, 3), flat: true, solid: false },
+    grave: { src: CEM(0, 1), foot: [34, 14, 2] },
+    grave2: { src: CEM(1, 1), foot: [34, 14, 2] },
+    crypt: { src: CEM(2, 1), foot: [56, 24, 2] },
+    fence: { src: CEM(3, 1), foot: [64, 16, 1] },
+    fence_v: { src: CEM(5, 1), foot: [30, 32, 0] },
+    hedge: { src: CEM(5, 1), foot: [56, 22, 2] },
+    tree: { src: CEM(0, 2), foot: [18, 12, 2] },
+    bush: { src: CEM(1, 2), solid: false },
+    open_grave: { src: CEM(2, 2), foot: [30, 30, 10], flat: true },
+    coffin: { src: CEM(3, 2), foot: [32, 18, 6] },
+    lamp: { src: CEM(4, 2), foot: [10, 8, 1] },
+    statue: { src: CEM(5, 2), foot: [28, 16, 2] },
+    wall: { src: CEM(0, 3), foot: [64, 22, 2] },
+    celtic: { src: CEM(2, 3), foot: [48, 14, 2] },
+    grave_broken: { src: CEM(2, 3), foot: [48, 14, 2] },
+    flowers: { src: CEM(4, 3), solid: false },
+    blot: { src: CEM(5, 3), flat: true, solid: false },
     wheelbarrow: { src: P5(0), foot: [38, 12, 2] },
     crates: { src: P5(1), foot: [36, 18, 2] },
     coffin_stack: { src: P5(2), foot: [40, 18, 2] },
@@ -1402,7 +1566,7 @@
   // v10 test shortcut: a blue box on the ground near the Stage 1 entrance ends the stage and plays the Stage 1 outro.
   function placeTestBox() {
     // Release build: the test box is disabled. Add ?testbox to the URL to bring it back for testing.
-    if (!URLQ.has("testbox")) return (WORLD.testBox = null);
+    if (!DEV_HOST || !URLQ.has("testbox")) return (WORLD.testBox = null);
     const sx = WORLD.startX + 5 * TILE,
       sy = WORLD.startY - 2 * TILE;
     const open = (x, y) => {
@@ -2163,6 +2327,39 @@
       state.particles.push({ x, y, vx: rand(-90, 90), vy: rand(-100, 80), life: rand(0.18, 0.6), max: 0.6, color, r: rand(2, 4) * scale });
   }
   let gangSharing = false;
+  function flushDmgNum(e) {
+    const v = Math.round(e.dnAcc || 0);
+    e.dnAcc = 0;
+    e.dnT = state.t;
+    if (v < 1) return;
+    const list = (state.dmgNums = state.dmgNums || []);
+    if (list.length > 90) list.shift();
+    list.push({ x: e.x + rand(-6, 6), y: e.y - (e.r || 12) - 6, v, t: state.t, big: !!e.boss });
+  }
+  function drawDmgNums(cam, ox, oy) {
+    const list = state.dmgNums;
+    if (!list || !list.length) return;
+    const vs = viewScale(),
+      LIFE = 0.75;
+    while (list.length && state.t - list[0].t > LIFE) list.shift();
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#1a0f08";
+    for (const n of list) {
+      const a = (state.t - n.t) / LIFE,
+        sx = (n.x - cam.x) * vs + ox,
+        sy = (n.y - cam.y) * vs + oy - a * 26;
+      if (sx < -40 || sy < -40 || sx > W + 40 || sy > H + 40) continue;
+      ctx.globalAlpha = a < 0.6 ? 1 : 1 - (a - 0.6) / 0.4;
+      ctx.font = `bold ${n.big ? 20 : 15}px monospace`;
+      ctx.strokeText(n.v, sx, sy);
+      ctx.fillStyle = n.big ? "#ffd23f" : "#fff2d2";
+      ctx.fillText(n.v, sx, sy);
+    }
+    ctx.restore();
+  }
   function damageEnemy(e, amount, knock = true) {
     if (!state.enemies.includes(e)) return;
     if (!inReach(e)) return; // off-screen monsters can't be hurt (projectiles that fly off just miss)
@@ -2191,6 +2388,11 @@
       const d = dist(state.player, e) || 1;
       e.vx += ((e.x - state.player.x) / d) * 95;
       e.vy += ((e.y - state.player.y) / d) * 95;
+    }
+    if (save.dmgNums !== false && dealt > 0) {
+      // v0.13: damage numbers, summed per monster over a short window so lanterns/chainsaw don't flood the screen
+      e.dnAcc = (e.dnAcc || 0) + dealt;
+      if (e.hp <= 0 || !e.dnT || state.t - e.dnT > 0.22) flushDmgNum(e);
     }
     addParticle(e.x, e.y, e.boss ? "#f2c76a" : "#e7b75e", 3, 0.7);
     spawnSplat(e); // v14: tinted hit splatter (throttled per monster + global cap)
@@ -4930,7 +5132,7 @@
     state.impacts.push({ x, y, t: 0 });
     sfx("shovel_hit", 0.7, () => audioBeep(300, 0.05, "square", 0.02)); // bone lands
   }
-  function finishRun(win) {
+  function finishRun(win, quit = false) {
     if (mode === "victory" || mode === "gameover") return; // results only once per shift
     if (win) {
       musicTrack.pause();
@@ -4951,7 +5153,7 @@
     if (win && STAGE === 1) save.stage2Unlocked = true;
     if (win && STAGE === 1 && !state.limitless) unlockChar("vox");
     if (win && STAGE === 2 && !state.limitless) unlockChar("trashqueen");
-    if (!win && !state.limitless && state.t < 60) unlockChar("v1sion"); // Clocked Out Early
+    if (!win && !quit && !state.limitless && state.t < 60 && state.player.hp <= 0) unlockChar("v1sion"); // Clocked Out Early: a real death, not a quit
     if (win && STAGE === 2) save.megaMartClears = (save.megaMartClears || 0) + 1;
     save.bestKills = Math.max(save.bestKills, state.kills);
     save.bestLevel = Math.max(save.bestLevel, state.player.level);
@@ -4975,7 +5177,7 @@
     mode = endMode;
     menuBack = "results";
     panelShow(
-      `<div class="eyebrow">${LM ? "THE NIGHT NEVER ENDS" : win ? "SUNRISE, FINALLY" : "THE NIGHT GOT YOU"}</div><h2>${headline}</h2>${unlockHTML}${LM ? `<p class="status-line">${LM.bosses} BOSSES BEATEN · ${LM.paid} LIMITLESS WAGES · BEST ${fmtMMSS(LM.best)}${LM.newBest ? " — NEW BEST!" : ""}</p>` : ""}<p>${LM ? "" + WHO + " finally drops. Somebody else can cover the rest of this shift." : win ? (STAGE === 2 ? "The store lights flicker off. The aisles are quiet. " + WHO + " has earned a nap." : "" + WHO + " punches the timecard. The monsters burn off in the morning light.") : "Management has been notified. Management does not care."}</p><p class="status-line">${win ? "6:00 AM" : formatClock(state.clock)} · ${state.kills} KILLS · LEVEL ${p.level}<br>${state.bosses} BOSSES · ${state.earned} WAGES EARNED · ${Math.round(state.damageTaken)} DAMAGE TAKEN</p>${win ? "" : deathTipHTML()}${damageBreakdownHTML()}`,
+      `<div class="eyebrow">${LM ? "THE NIGHT NEVER ENDS" : win ? "SUNRISE, FINALLY" : "THE NIGHT GOT YOU"}</div><h2>${headline}</h2>${unlockHTML}${LM ? `<p class="status-line">${LM.bosses} BOSSES BEATEN · ${LM.paid} LIMITLESS WAGES · BEST ${fmtMMSS(LM.best)}${LM.newBest ? " — NEW BEST!" : ""}</p>` : ""}<p>${LM ? "" + WHO + " finally drops. Somebody else can cover the rest of this shift." : win ? (STAGE === 2 ? "The store lights flicker off. The aisles are quiet. " + WHO + " has earned a nap." : "" + WHO + " punches the timecard. The monsters burn off in the morning light.") : "Management has been notified. Management does not care."}</p><p class="status-line">${win ? "6:00 AM" : formatClock(state.clock)} · ${state.kills} KILLS · LEVEL ${p.level}<br>${state.bosses} BOSSES · ${state.earned} WAGES EARNED · ${Math.round(state.damageTaken)} DAMAGE TAKEN</p>${win ? "" : deathTipHTML()}${damageBreakdownHTML()}${creditHTML()}`,
     );
     const stageNow = STAGE;
     // v10 order: sunrise -> countdown -> results card -> CONTINUE -> outro panels -> next stage / ending screen.
@@ -5115,7 +5317,18 @@
       ["COMPENDIUM", () => showCompendium("w", "pause")],
       ["OPTIONS", () => showOptions("pause")],
       ["MAINTENANCE OFFICE", () => showOffice("pause")],
-      ["QUIT SHIFT", () => finishRun(false), "danger"],
+      ["QUIT SHIFT", confirmQuit, "danger"],
+    ]);
+  }
+  // v0.13: quitting asks first (wages already picked up are kept either way)
+  function confirmQuit() {
+    if (!state) return showTitle();
+    mode = "paused";
+    menuBack = "pause";
+    panelShow(`<div class="eyebrow">QUIT SHIFT</div><h2>CLOCK OUT EARLY?</h2><p>This shift ends now. Wages you already picked up are kept.</p>`);
+    addButtons(panel.firstElementChild, [
+      ["KEEP WORKING", resumeGame, "primary"],
+      ["QUIT SHIFT", () => finishRun(false, true), "danger"],
     ]);
   }
   // Stats screen (pause menu): every stat with its sources. Gold = permanent (Maintenance Office),
@@ -7203,6 +7416,7 @@
     // Integer shake in buffer pixels keeps the upscale crisp.
     let sx = 0,
       sy = 0;
+    if (save.shake === false) shake = 0;
     if (shake > 0.5) {
       const vs = viewScale();
       sx = Math.round(Math.round(rand(-shake, shake) / vs) * vs);
@@ -7237,6 +7451,7 @@
       }
       return;
     }
+    if (save.dmgNums !== false && (mode === "playing" || mode === "paused" || mode === "levelup" || mode === "loot")) drawDmgNums(cam, sx, sy);
     drawHud();
     drawHudExtras(cam);
     if (state.clockBoom) drawClockBoom(state.clockBoom); // the blast sits on top of the minimap and boss bar
@@ -7324,10 +7539,19 @@
     measureHogFrames();
     checkSaveUnlocks();
   }
+  // v0.13: letters and digits use the key's position (event.code), so WASD works on AZERTY and other layouts
+  function keyName(e) {
+    const c = e.code || "";
+    if (/^Key[A-Z]$/.test(c)) return c.slice(3).toLowerCase();
+    if (/^Digit[0-9]$/.test(c)) return c.slice(5);
+    if (c === "Minus") return "-";
+    if (c === "Equal") return "=";
+    return (e.key || "").toLowerCase();
+  }
   window.addEventListener("keydown", (e) => {
-    const k = e.key.toLowerCase();
+    const k = keyName(e);
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
-    if ((k === "f3" || k === "`") && URLQ.has("debug")) { // release: debug overlay toggle only when the page was opened with ?debug
+    if ((k === "f3" || k === "`") && DEV_HOST && URLQ.has("debug")) { // release: debug overlay toggle only when the page was opened with ?debug
       e.preventDefault();
       debugMode = !debugMode;
       return;
@@ -7359,7 +7583,7 @@
     if (k === "p" && !e.repeat && (mode === "playing" || photoFreeze)) {
       photoFreeze = !photoFreeze;
       keys.clear();
-      document.getElementById("save-status").textContent = photoFreeze ? "PHOTO FREEZE · P TO RESUME" : "LOCAL SAVE";
+      document.getElementById("save-status").textContent = photoFreeze ? "PHOTO FREEZE · P TO RESUME" : "TIME CARD SAVED";
       return;
     }
     if (photoFreeze && k === "escape") photoFreeze = false; // ESC still opens the normal pause menu
@@ -7376,7 +7600,7 @@
     }
   });
   window.addEventListener("keyup", (e) => {
-    const k = e.key.toLowerCase();
+    const k = keyName(e);
     if (k === "m") showBigMap = false;
     keys.delete(k);
   });
@@ -7388,6 +7612,10 @@
     if (mode === "playing" && state) showPause();
   }
   window.addEventListener("blur", autoPause);
+  // v0.13: Esc in fullscreen leaves fullscreen first; pause too, so the shift doesn't keep running unseen
+  const onFsChange = () => !(document.fullscreenElement || document.webkitFullscreenElement) && mode === "playing" && state && showPause();
+  document.addEventListener("fullscreenchange", onFsChange);
+  document.addEventListener("webkitfullscreenchange", onFsChange);
   document.addEventListener("visibilitychange", () => document.hidden && autoPause());
   // ---------------------------------------------------------------------------------
   //  Controller (Gamepad API, standard mapping: Xbox / PlayStation / Switch Pro / Steam Deck)
@@ -7562,9 +7790,9 @@
     mouse.y = ((e.clientY - r.top) * H) / r.height;
   });
   buildWorld();
-  if (URLQ.has("qa")) {
+  if (DEV_HOST && URLQ.has("qa")) {
     window.__qa = {
-      sfxInfo: () => ({ can: SFX_CAN, defs: Object.keys(SFX_DEF), stats: sfxStats, bad: Object.keys(sfxBad), pools: Object.fromEntries(Object.entries(sfxPool).map(([n, p]) => [n, p.map((a) => ({ rs: a.readyState, err: a.error ? a.error.code : 0, dur: a.duration }))])) }),
+      sfxInfo: () => ({ can: SFX_CAN, ext: AUDIO_EXT, buffers: Object.keys(sfxBuf), ctx: audio && audio.state, defs: Object.keys(SFX_DEF), stats: sfxStats, bad: Object.keys(sfxBad), pools: Object.fromEntries(Object.entries(sfxPool).map(([n, p]) => [n, p.map((a) => ({ rs: a.readyState, err: a.error ? a.error.code : 0, dur: a.duration }))])) }),
       sfx,
       get worldCanvas() {
         return g.canvas;
