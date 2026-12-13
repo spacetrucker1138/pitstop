@@ -46,7 +46,7 @@
     GOLD_GEM_COLOR = "#ffd23f";
   // Grave Digger burst softening (slam + thrown bones + contact). 1.0 = original damage.
   const GRAVE_DIGGER_DMG_MULT = 0.8;
-  const GAME_VERSION = "v0.14.0"; // shown on the title screen and the pause menu
+  const GAME_VERSION = "v0.14.1"; // shown on the title screen and the pause menu
   const saveKey = "graveyard-shift-save-v1";
   const freshSave = () => ({
     wages: 0,
@@ -92,8 +92,7 @@
   //  signature weapon in slot 1 instead of the shovel. Unlock requirements are always shown on the select screen.
   // =====================================================================================
   const CHARS = [
-    { id: "hog", name: "Grave Hog", role: "Night groundskeeper. Union card, no dental.", start: "shovel", sheet: "hog", portrait: "hud_portrait", classic: true },
-    { id: "hog2", name: "Grave Hog: New Look", role: "Same hog, fresh coat of grime.", start: "shovel" },
+    { id: "hog", name: "Grave Hog", role: "Night groundskeeper. Union card, no dental.", start: "shovel", sheet: "hog", portrait: "pt_rebuilt_hog", classic: true },
     { id: "vox", name: "Vox", role: "Skeleton band frontman.", start: "deadanomicon", band: true, goal: "Opening Act", hint: "Clear Stage 1 (survive the cemetery till 6 AM)." },
     { id: "trashqueen", name: "Trash Queen", role: "Royalty of the dumpster.", start: "witchjar", goal: "Clean-Up on Aisle 9", hint: "Clear Stage 2 (survive the Mega Mart till 6 AM)." },
     { id: "dieanna", name: "Dieanna Graves", role: "Fresh out of county lockup.", start: "chains", goal: "Get Babe Out of Jail", hint: "Pay her bail in the Maintenance Office (5,000 wages)." },
@@ -103,7 +102,7 @@
     { id: "v1sion", name: "V1sion Goon", role: "Can't read. Can't upgrade. Can puddle.", start: "puddle", band: true, goal: "Clocked Out Early", hint: "Die in under 60 seconds on any stage." },
   ];
   // v2 preview: hog2 matches Hog; Vox (1.2) is the reference; Riff/Taz/Bonecrush scaled so their EYE line matches Vox's at idle
-  const CHAR_SCALE = { hog2: 0.94, vox: 1.2, trashqueen: 1.2, dieanna: 1.1, riff: 1.47, taz: 1.43, bonecrush: 1.58, v1sion: 1.25 };
+  const CHAR_SCALE = { hog2: 0.94, vox: 1.26, trashqueen: 1.2, dieanna: 1.1, riff: 1.47, taz: 1.43, bonecrush: 1.58, v1sion: 1.25 };
   for (const c of CHARS) {
     c.sheet = c.sheet || "ch_" + c.id;
     c.portrait = c.portrait || "pt_" + c.id;
@@ -264,7 +263,10 @@
   victoryTrack.volume = save.music;
   // ---- Asset loading: nothing is drawn from an image until it has fully decoded (no half-loaded flashes).
   const IMAGES = {};
+  const REDRAW_IDS = new Set(["hog","dieanna","trashqueen","vox","riff","taz","bonecrush"]);
   const IMAGE_FILES = {
+    ...Object.fromEntries([...REDRAW_IDS].map(id=>["rs_"+id,"../roster-0141-"+id+".png"])),
+    pt_rebuilt_hog: "../roster-0141-hog-portrait.png",
     hog: "assets/grave-hog-v7.png", // v7: the user's own Grave Hog sheet (12 rows x 4 frames, 64px)
     fx6: "assets/fx-v6.png",
     enemy: "assets/enemy-v5.png",
@@ -732,7 +734,7 @@
     {
       const cr = document.createElement("p");
       cr.className = "muted credit-line";
-      cr.innerHTML = `Made by Spacetrucker from the Pit Stop · Early access ${GAME_VERSION} · New: smoother camera and hits`;
+      cr.innerHTML = `Made by Spacetrucker from the Pit Stop · Early access ${GAME_VERSION}`;
       c.appendChild(cr);
     }
     if (save.shifts > 0) {
@@ -747,7 +749,7 @@
   let selRaf = 0;
   function drawCharFrame(c, ch, row, frame, locked) {
     const x = c.getContext("2d"),
-      { img: im, U } = charSheet(ch);
+      { img: im, U, redraw } = charSheet(ch);
     // crisp-C: backing store = on-screen pixels (CSS size x devicePixelRatio) so the sprite is drawn once, from the
     // sheet to final size, and the browser never rescales the canvas.
     const dpr = window.devicePixelRatio || 1,
@@ -759,8 +761,8 @@
     }
     const k = bw / 96;
     x.clearRect(0, 0, c.width, c.height);
-    x.imageSmoothingEnabled = U > 1;
-    if (U > 1) x.imageSmoothingQuality = "high";
+    x.imageSmoothingEnabled = !redraw && U > 1;
+    if (!redraw && U > 1) x.imageSmoothingQuality = "high";
     if (!ready(im)) return;
     const dw = Math.round(64 * ch.sx * 1.5 * k),
       dh = Math.round(64 * ch.sy * 1.5 * k),
@@ -1249,7 +1251,7 @@
         r: 14,
         dir: "up",
         dirHold: 0,
-        stride: 0,
+        walkPhase: 0,
         hurtAnim: 0,
         pose: 0,
         poseType: "",
@@ -4322,9 +4324,8 @@
         }),
     );
   }
-  // ---- Attack poses: priority + minimum display time so walking never instantly cancels a visible attack.
-  // shovel (melee) > nail gun (ranged) > chainsaw > holy water. Shovel and gun poses also play while walking;
-  // chainsaw / holy water only take over the body when Hog is standing still (their effects always show).
+  // ---- Attack poses: scheduling is unchanged. While moving, show just the impact beat, not an entire standing attack.
+  // Stationary attacks retain all their original frames. Damage, projectile timing, and effects use their own timers.
   const POSE_PRI = { shovel: 4, nail: 3, chainsaw: 2, water: 1, strike: 4 }, // v18 strike: other characters' attack row
     POSE_DUR = { shovel: 0.32, nail: 0.24, chainsaw: 0.18, water: 0.2, strike: 0.44 },
     POSE_MIN = 0.16,
@@ -4664,12 +4665,12 @@
         ox = p.x,
         oy = p.y;
       moveCircle(p, (dx / l) * p.speed * tm * dt, (dy / l) * p.speed * tm * dt, 12);
-      // Walk frames advance with distance actually travelled, so feet never slide (and pressing into a wall stops the cycle).
-      const moved = Math.hypot(p.x - ox, p.y - oy);
-      p.stride += moved;
+      const walkDX = p.x - ox, walkDY = p.y - oy;
+      const moved = Math.hypot(walkDX, walkDY);
       p.dustAcc = (p.dustAcc || 0) + moved;
       if (p.dustAcc > 26) ((p.dustAcc = 0), dustPuff(p.x, p.y + 13, 2));
-      if (moved < 0.2 * p.speed * tm * dt) p.moving = false;
+      if (moved < Math.max(0.01, 0.2 * p.speed * tm * dt)) p.moving = false;
+      if (p.moving) p.walkPhase = (p.walkPhase + walkTravel(curChar(), walkDX, walkDY)) % 4;
       p.dir = dirFromVector(dx, dy, p.dir);
       p.face = Math.atan2(dy, dx);
       p.dirHold = 0;
@@ -5945,7 +5946,8 @@
   let overlayArgs = null;
   // the character's original 64px-cell sheet (drawn nearest-neighbour; the Scale2x x4 sheets were tried and looked softer)
   function charSheet(ch) {
-    return { img: IMAGES[ch.sheet] || hogSheet, U: 1 };
+    const redraw = REDRAW_IDS.has(ch.id) && ready(IMAGES["rs_"+ch.id]);
+    return redraw ? { img: IMAGES["rs_"+ch.id], U: 2, redraw: true } : { img: IMAGES[ch.sheet] || hogSheet, U: 1, redraw: false };
   }
   // crisp-C: the visible canvas' backing store follows its on-screen size (CSS px x devicePixelRatio, capped at 4x of 960x600)
   // instead of the fixed 960x600, so the browser never has to rescale it. Game code keeps drawing in 960x600 logical
@@ -6143,6 +6145,32 @@
   // is remapped: side walk is one left-facing row (mirrored for right), every attack uses row 4, and their attack
   // and hurt art faces left (Hog's faces right), so those flips invert.
   const ROW12_TO_8 = [0, 1, 2, 3, 3, 4, 4, 4, 5, 6, 7, 7];
+  // Source-pixel cadence (front/back, profile). Match narrower steps to shorter travel, and factor in
+  // the independently scaled artwork. Diagonals use actual displacement, not the requested input.
+  const WALK_PITCH = {
+    hog: [9.0, 12.48], hog2: [9.0, 10.7], vox: [8.7, 12.0], trashqueen: [8.1, 9.7],
+    dieanna: [8.5, 9.6], riff: [8.4, 11.3], taz: [8.5, 10.8], bonecrush: [8.1, 9.5],
+    v1sion: [8.2, 8.8],
+  };
+  function walkTravel(ch, dx, dy) {
+    const [depth, side] = WALK_PITCH[ch.id];
+    return Math.hypot(dx / (side * ch.sx), dy / (depth * ch.sy));
+  }
+  // Classic sheet's boot bottoms; the other sheets already have measured ground anchors.
+  const CLASSIC_WALK_FLOOR = [[61, 60, 61, 61], [60, 60, 61, 61], [61, 61, 60, 61], [61, 61, 60, 61]];
+  function walkFloor(ch, a) {
+    if (!a.label.startsWith("walk-")) return 0;
+    const floor = ch.classic ? CLASSIC_WALK_FLOOR[a.row - 1]?.[a.frame] : CHAR_ANCHORS[ch.id]?.[a.row]?.[a.frame]?.[2];
+    // Only change the rendered body and hat, not collision, aim, hitboxes, or the contact shadow.
+    return (62 - (floor ?? 62)) * ch.sy;
+  }
+  function movingImpact(pose) {
+    if (!pose) return false;
+    if (pose.type === "shovel") return pose.t >= SWING_HIT && pose.t < SWING_HIT + 0.045;
+    if (pose.type === "nail") return pose.t < 0.045;
+    if (pose.type === "strike") return pose.t >= pose.dur / 4 && pose.t < pose.dur / 4 + 0.045;
+    return false;
+  }
   function hogAnimState() {
     const a = hogAnimState12();
     if (curChar().classic) return a;
@@ -6170,8 +6198,12 @@
       const frame = pose.type === "shovel" ? (pose.t < SWING_HIT ? 0 : Math.min(3, 1 + Math.floor(((pose.t - SWING_HIT) / (pose.dur - SWING_HIT)) * 3))) : pose.type === "nail" ? Math.min(3, 1 + Math.floor(k * 3)) : Math.min(3, Math.floor(k * 4));
       return { row: HOG_ROWS[pose.type], frame, flip: Math.cos(pose.aim) < 0, label: "attack-" + pose.type };
     };
-    if (pose && (pose.type === "shovel" || pose.type === "nail" || pose.type === "strike")) return poseState();
-    if (p.moving) return { row: DIRS[p.dir], frame: Math.floor(p.stride / 10) % 4, flip: false, label: "walk-" + p.dir };
+    if (p.moving) {
+      if (movingImpact(pose)) return poseState();
+      // Alternate plant and pass. Keep the planted pose marginally longer without breaking the gait phase on turns.
+      const step = Math.floor(p.walkPhase / 2), frame = step * 2 + (p.walkPhase % 2 >= 1.08 ? 1 : 0);
+      return { row: DIRS[p.dir], frame, flip: false, label: "walk-" + p.dir };
+    }
     if (pose) return poseState();
     const it = p.idleT || 0;
     if (it >= TAUNT_AFTER) {
@@ -6219,6 +6251,22 @@
     if (flash > 0) drawTinted(...args, flash); // flashes with Hog when he's hit
     else blit(...args);
   }
+  function redrawFrame(a, p, ch) {
+    if (ch.id === "hog") {
+      if (a.label === "idle-up") return [12, 0];
+      if (a.label === "idle-left" || a.label === "idle-right") return [13, 0];
+      if (p && (a.label === "walk-left" || a.label === "walk-right")) {
+        const beat = Math.min(5, Math.floor(p.walkPhase * 1.5));
+        if (beat % 3 === 1) return [a.label === "walk-left" ? 14 : 15, beat < 3 ? 0 : 1];
+        return [a.row, [0, 0, 1, 2, 0, 1][beat]];
+      }
+      return [a.row, a.frame];
+    }
+    if (a.label === "idle-up") return [8, 0];
+    if (a.label === "idle-left" || a.label === "idle-right") return [9, 0];
+    if (a.label.startsWith("walk-")) return [a.row, a.frame];
+    return [a.row, a.frame];
+  }
   function drawHog(sx, sy) {
     const a = hogAnimState(),
       p = state?.player,
@@ -6226,7 +6274,9 @@
       dy = sy - 48; // anchor: collision centre; feet baseline lands 14px below it
     hogDebug = { ...a, dx, dy, w: 64, h: 64, drawn: false };
     const ch = curChar(),
-      { img: sheet, U } = charSheet(ch),
+      { img: sheet, U, redraw } = charSheet(ch),
+      cell = redraw ? redrawFrame(a, p, ch) : [a.row, a.frame],
+      ground = redraw ? 2 * ch.sy : walkFloor(ch, a),
       dw = Math.round(64 * ch.sx),
       dh = Math.round(64 * ch.sy),
       bx = sx - (dw >> 1),
@@ -6247,23 +6297,24 @@
       heroPending = {
         sheet,
         C,
-        sx0: a.frame * C,
-        sy0: a.row * C,
+        sx0: cell[1] * C,
+        sy0: cell[0] * C,
         cx: sx * vsX,
-        feetY: (sy + 16) * vsY,
+        feetY: (sy + 16 + ground) * vsY,
         dw: 64 * ch.sx * vsX,
         dh: 64 * ch.sy * vsY,
-        flip: a.flip,
+        flip: a.flip || (redraw && ch.id === "hog" && a.label === "idle-right"),
         flash,
-        smooth: U > 1,
+        smooth: !redraw && U > 1,
       };
       frontCtx.clearRect(0, 0, VIEW_W + 2, VIEW_H + 2);
       heroFxCtx.clearRect(0, 0, VIEW_W + 2, VIEW_H + 2);
       heroFxUsed = true;
       g = heroFxCtx;
     }
-    if (p && state.weapons.gsprinkler?.level) drawHat(dx, dy, a, flash);
+    if (p && state.weapons.gsprinkler?.level) drawHat(dx, dy + ground, a, flash);
     hogDebug.drawn = true;
+    if (DEV_HOST && URLQ.has("qa")) {hogDebug.redraw = redraw;hogDebug.cell = cell;hogDebug.flip = heroPending.flip;}
     // Shovel sweep: appears on the strike frame (when the damage is applied) and fades over the follow-through.
     // (characters whose signature isn't the shovel have no shovel body pose, so the sweep follows the swing timer instead)
     const sweep = p?.pose?.type === "shovel" ? p.pose : p && p.swing && !sigIsShovel() ? { t: p.swing.t, dur: POSE_DUR.shovel, aim: p.swing.a } : null;
@@ -6795,8 +6846,7 @@
         g.save();
         g.translate(qx, qy);
         g.rotate(Math.atan2(q.vy, q.vx));
-        if (ready(weaponFx)) g.drawImage(weaponFx, 64, 128, 64, 64, -11, -9, 22, 18);
-        else ((g.fillStyle = "#e8e3c9"), g.fillRect(-6, -1, 12, 3));
+        g.drawImage(nailFlightSprite, -11, -3);
         g.restore();
       } else {
         g.fillStyle = "#1a1020";
@@ -6910,6 +6960,29 @@
   }
   // crisp-C: screen-wide lighting (night vignette, King's dark, sunrise) now runs after the layers are composited so it
   // lights the hero too. g is the screen ctx scaled by the buffer->screen factor, so the maths is unchanged.
+  // Cosmetic flight art for the nail gun, separate from its untouched damage and collision logic.
+  // Pixel silhouette: flat cap at the rear, long steel shaft, point facing +X.
+  const nailFlightSprite = (() => {
+    const img = document.createElement("canvas");
+    img.width = 22; img.height = 7;
+    const p = img.getContext("2d");
+    const ink = "#171722", shadow = "#5d6572", steel = "#aebdca", glint = "#eeedf2";
+    const rows = [
+      "##....................",
+      "#s#...................",
+      "#s#################...",
+      "#s#mmmmmmmmmmmmmmmm##.",
+      "#s#hhhhhhhhhhhmmmsmm##",
+      "#s#################...",
+      "##....................",
+    ];
+    const palette = { "#": ink, s: shadow, m: steel, h: glint };
+    for (let y = 0; y < rows.length; y++) for (let x = 0; x < rows[y].length; x++) {
+      const color = palette[rows[y][x]];
+      if (color) { p.fillStyle = color; p.fillRect(x, y, 1, 1); }
+    }
+    return img;
+  })();
   function drawWorldOverlays(camX, camY, hx, hy) {
     if (!state) return;
     const sun = sunriseLight();
