@@ -225,7 +225,7 @@ function render() {
     x += dx; dx += segment.curve;
     if (segment.p1.camera.z <= depth || segment.p2.screen.y >= segment.p1.screen.y || segment.p2.screen.y >= maxy) continue;
     Render.segment(ctx, width, lanes, segment.p1.screen.x, segment.p1.screen.y, segment.p1.screen.w,
-      segment.p2.screen.x, segment.p2.screen.y, segment.p2.screen.w, segment.fog, segment.color);
+      segment.p2.screen.x, segment.p2.screen.y, segment.p2.screen.w, segment.fog, segment.color, segment.index);
     maxy = segment.p1.screen.y;
   }
 
@@ -412,7 +412,7 @@ function loadImages(names, cb) {
     var img = new Image();
     img.onload = function () { if (--count == 0) cb(result); };
     img.onerror = function () { console.warn('missing image', name); if (--count == 0) cb(result); };
-    img.src = 'images/' + name; result[name] = img;
+    img.src = 'images/' + name + (name==='background_gy.webp' ? '?v=20261223-p2' : ''); result[name] = img;
   });
 }
 
